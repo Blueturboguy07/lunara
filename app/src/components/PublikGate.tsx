@@ -265,10 +265,15 @@ export function PublikGate({ children }: { children: ReactNode }) {
         <GateOverlay />
       </>
     )
-  if (!screen) return <div className="page page-loading" role="status" aria-label="Checking your publik sign-in" />
+  // The sign-in frame draws over any state of the wall: a screen, or none (the test hook presses
+  // Sign in with publik before any screen shows).
   return (
     <>
-      <GateCard screen={screen} busy={busy} press={press} />
+      {screen ? (
+        <GateCard screen={screen} busy={busy} press={press} />
+      ) : (
+        <div className="page page-loading" role="status" aria-label="Checking your publik sign-in" />
+      )}
       <SignInFrameHost />
     </>
   )
