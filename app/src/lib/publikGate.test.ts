@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * Sign in with publik, run against a fake publik: the gate's screens and
- * words, the 3-second check that stops in the background and runs at once on
- * return, the offline start after the first sign-in, the self-test line, the
- * PUBLIK_API_BASE_URL test hook, and usage counting (two events, no health data).
+ * Sign in with publik, run against a fake publik: the gate's screens and words,
+ * the sign-in in a frame inside the app (never a browser), no plan screen and no
+ * purchase screen, the offline start after the first sign-in, the self-test line,
+ * the PUBLIK_API_BASE_URL test hook, the one US purchase link, and usage counting
+ * (two events, no health data).
  */
 
 // ---- module doubles ---------------------------------------------------------
@@ -68,7 +69,7 @@ vi.mock('../db/schema', () => {
 vi.mock('./publikBuild', () => ({
   PUBLIK_BUILD: {
     appSlug: 'lunara',
-    appVersion: '0.2.7',
+    appVersion: '0.2.8',
     appToken: 'pat_lunara_' + 'g'.repeat(32),
     baseUrl: 'https://publikhq.com/api/v1',
     disclosureVersion: 3,
@@ -82,16 +83,10 @@ const native = vi.hoisted(() => ({
   launch: {} as Record<string, string>,
   selfTestLines: [] as string[],
   appState: null as null | ((state: { isActive: boolean }) => void),
-  browserFinished: null as null | (() => void),
-  closed: 0,
+  // Any page the app opens in a browser (@capacitor/browser) or in Safari (publikOpenExternal).
   browserOpened: [] as string[],
-  // iOS: the native sheet (LunaraNativePlugin.swift publikSheetOpen) and its wallet check.
-  sheets: [] as Array<Record<string, unknown>>,
-  sheetCloses: 0,
-  sheetOpenFails: false,
-  watchStops: 0,
+  external: [] as string[],
   testLines: [] as string[],
-  sheetEvent: null as null | ((event: { state: 'done' | 'closed' | 'timeout' }) => void),
 }))
 vi.mock('../native/bridge', () => {
   const bridge = {
@@ -102,19 +97,8 @@ vi.mock('../native/bridge', () => {
     publikTestLine: async ({ line }: { line: string }) => {
       native.testLines.push(line)
     },
-    publikSheetOpen: async (options: Record<string, unknown>) => {
-      if (native.sheetOpenFails) throw new Error('not implemented')
-      native.sheets.push(options)
-    },
-    publikSheetClose: async () => {
-      native.sheetCloses++
-    },
-    publikWatchStop: async () => {
-      native.watchStops++
-    },
-    addListener: async (_event: string, callback: (event: { state: 'done' | 'closed' | 'timeout' }) => void) => {
-      native.sheetEvent = callback
-      return { remove: async () => undefined }
+    publikOpenExternal: async ({ url }: { url: string }) => {
+      native.external.push(url)
     },
   }
   return { getLunaraNativeBridge: () => bridge }
@@ -129,13 +113,8 @@ vi.mock('@capacitor/app', () => ({
 }))
 vi.mock('@capacitor/browser', () => ({
   Browser: {
-    addListener: async (_event: string, callback: () => void) => {
-      native.browserFinished = callback
-      return { remove: async () => undefined }
-    },
-    close: async () => {
-      native.closed++
-    },
+    addListener: async () => ({ remove: async () => undefined }),
+    close: async () => undefined,
     open: async ({ url }: { url: string }) => {
       native.browserOpened.push(url)
     },
@@ -150,8 +129,10 @@ const net = vi.hoisted(() => ({
   wallets: [] as Wallet[],
   walletStatus: 200,
   installsStatus: 201,
-  // true: publik sends no claim_url (POST /installs and GET /wallet).
+  // true: publik sends no claim_url and no embed_url (POST /installs and GET /wallet).
   noClaimUrl: false,
+  // GET /wallet's embed_url; '' = none (the app derives it from claim_url).
+  embedUrl: '',
   revokedKey: '',
   calls: [] as Array<{ url: string; method: string; auth: string | null; body: string | null }>,
   atRevoke: null as null | { vaultKey: boolean; settings: string[]; healthConsent: string | undefined },
@@ -172,7 +153,18 @@ vi.mock('./providerFetch', () => ({
     if (url.endsWith('/api/v1/wallet')) {
       if (net.walletStatus !== 200 || headers.get('authorization') === `Bearer ${net.revokedKey}`) return json(net.walletStatus !== 200 ? net.walletStatus : 401, { error: { type: 'invalid_key', message: 'This key is not valid.' } })
       const w = net.wallets.length > 1 ? net.wallets.shift()! : net.wallets[0]!
-      return json(200, { plan: { kind: 'none', label: null }, balance_micros: 0, account: null, ...w, claim_url: net.noClaimUrl ? null : `${base}/claim/abc`, top_up_url: `${base}/wallet?top_up=1`, linked_at: null })
+      return json(200, {
+        plan: { kind: 'none', label: null },
+        balance_micros: 0,
+        account: null,
+        ...w,
+        claim_url: net.noClaimUrl ? null : `${base}/claim/abc`,
+        embed_url: net.noClaimUrl || !net.embedUrl ? null : net.embedUrl,
+        // publik's in-app plan page (not for phones): Lunara never opens it.
+        plan_embed_url: `${base}/embed/plan/ticket123`,
+        top_up_url: `${base}/wallet?top_up=1`,
+        linked_at: null,
+      })
     }
     if (url.endsWith('/api/v1/telemetry')) return new Response(null, { status: 204 })
     if (url.endsWith('/api/v1/installs/revoke')) {
@@ -192,19 +184,27 @@ import { _setStorefrontForTests } from './storefront'
 import {
   _resetPublikForTests,
   accountDeletionUrl,
+  activeAiProvider,
   deletePublikDataOnThisPhone,
   disconnectPublik,
+  embedUrlFor,
   ensureSignedIn,
   gateScreen,
-  inAppClaimUrl,
+  isEmbedClaimUrl,
   NO_SIGN_IN_LINK,
   loadLaunchOptions,
   needsSignInOnDemand,
+  onboardingSkipsAiStep,
   onPublikSignOut,
+  openPurchaseLink,
   openWithoutWall,
   problemText,
+  publikAiBlockedByStorefront,
+  publikAvailable,
   publikPrivacyUrl,
   publikSupportUrl,
+  purchaseLinkTarget,
+  SIGN_IN_BODY,
   STORAGE_PROBLEM,
   storageHiccup,
   REPORT_ANSWER_LABEL,
@@ -215,30 +215,29 @@ import {
   type GateAction,
   type GateScreen,
   type GateUI,
-  openPublikSheet,
-  type SheetWatch,
 } from './publik'
 
 const WORDS = {
   title: 'Sign in with publik',
-  signInBody: 'Lunara uses your publik account. Tap Sign in with publik, then sign in on the publik page. Lunara continues when you are signed in.',
-  waiting: 'Waiting for you to sign in on the publik page.',
-  timeout: 'No sign-in after 10 minutes. Tap Sign in with publik to try again.',
+  signInBody: 'This app uses your publik account. Tap Sign in with publik and sign in here. No browser opens.',
   unreachable: 'publik is not reachable. Check your connection.',
-  chooseTitle: 'Choose how to pay for AI',
-  planWaiting: 'Waiting for your plan. Finish on the publik page.',
-  connectTitle: 'Connect your plan',
 } as const
+
+const EMBED = 'https://publikhq.com/embed/claim/abc'
 
 const anonymous: Wallet = { claim_state: 'anonymous' }
 const claimedEmpty: Wallet = { claim_state: 'claimed', account: { handle: 'mann' }, plan: { kind: 'none', label: null }, balance_micros: 0 }
 const claimedPlan: Wallet = { claim_state: 'claimed', account: { handle: 'mann' }, plan: { kind: 'plan', label: 'Plus' }, balance_micros: 0 }
 
-/** Presses a button by screen title, or the first button of a screen with no note; otherwise waits for the gate to move on. */
-function scriptedUI(press: Record<string, string> = {}) {
+/**
+ * Presses a button by screen title, or the first button of a screen with no note; otherwise waits.
+ * signIn(): the frame inside the app. It ends with `frame` ("done" by default) after one second of the
+ * person's time; "wait" keeps it open until the test calls `end`.
+ */
+function scriptedUI(press: Record<string, string> = {}, frame: 'done' | 'closed' | 'wait' = 'done') {
   const screens: GateScreen[] = []
-  const opened: string[] = []
-  const watches: Array<SheetWatch | undefined> = []
+  const signIns: string[] = []
+  let end: (result: 'done' | 'closed') => void = () => undefined
   const ui: GateUI = {
     show(screen) {
       screens.push(screen)
@@ -248,12 +247,17 @@ function scriptedUI(press: Record<string, string> = {}) {
       if (!screen.note && screen.id !== 'unreachable') return Promise.resolve(screen.buttons[0]!.action)
       return new Promise(() => {})
     },
-    openUrl(url, watch) {
-      opened.push(url)
-      watches.push(watch)
+    signIn(url) {
+      signIns.push(url)
+      if (frame === 'wait') {
+        return new Promise((resolve) => {
+          end = resolve
+        })
+      }
+      return new Promise((resolve) => setTimeout(() => resolve(frame), 1_000))
     },
   }
-  return { ui, screens, opened, watches }
+  return { ui, screens, signIns, end: (result: 'done' | 'closed') => end(result) }
 }
 
 const telemetryCalls = () => net.calls.filter((c) => c.url.endsWith('/api/v1/telemetry'))
@@ -262,7 +266,7 @@ const walletCalls = () => net.calls.filter((c) => c.url.endsWith('/api/v1/wallet
 beforeEach(() => {
   vi.useFakeTimers()
   _resetPublikForTests()
-  // The US App Store storefront: purchase links as built. Other storefronts have their own tests below.
+  // The US App Store storefront. Other storefronts have their own tests below.
   _setStorefrontForTests('USA')
   runtime.isNative = true
   runtime.nativePlatform = 'ios'
@@ -274,18 +278,15 @@ beforeEach(() => {
   settings.store.set('birthYear', '1990')
   native.launch = {}
   native.selfTestLines = []
-  native.closed = 0
   native.browserOpened = []
-  native.sheets = []
-  native.sheetCloses = 0
-  native.sheetOpenFails = false
-  native.watchStops = 0
+  native.external = []
   native.testLines = []
   net.offline = false
   net.wallets = [anonymous]
   net.walletStatus = 200
   net.installsStatus = 201
   net.noClaimUrl = false
+  net.embedUrl = ''
   net.revokedKey = ''
   net.calls = []
   net.atRevoke = null
@@ -298,26 +299,20 @@ afterEach(() => {
 })
 
 describe('the gate words', () => {
-  it('are the words of every publik module', () => {
-    expect(gateScreen('sign_in', null)).toMatchObject({ title: WORDS.title, body: WORDS.signInBody, buttons: [{ action: 'sign_in', label: 'Sign in with publik' }] })
+  it('are the words of every publik module: the sign-in runs here, and no browser opens', () => {
+    expect(SIGN_IN_BODY).toBe(WORDS.signInBody)
+    expect(gateScreen('sign_in', null)).toEqual({ id: 'sign_in', title: WORDS.title, body: WORDS.signInBody, note: null, buttons: [{ action: 'sign_in', label: 'Sign in with publik' }] })
     expect(gateScreen('unreachable', null)).toMatchObject({ title: WORDS.title, body: WORDS.unreachable, buttons: [{ action: 'retry', label: 'Retry' }] })
-    const choose = gateScreen('choose', { claim_state: 'claimed', claim_url: null, account: { handle: 'mann' }, plan: { kind: 'none', label: null }, balance_micros: 0, top_up_url: 'x', linked_at: null })
-    expect(choose.title).toBe(WORDS.chooseTitle)
-    // No handle and no balance: the plan screen can show before the PIN lock.
-    expect(choose.body).toBe('You are signed in to publik. Lunara AI needs a publik plan or your own AI key.')
-    // Each label says what the button does; "Not now" keeps the sign-in and asks again later.
-    expect(choose.buttons.map((b) => b.label)).toEqual(['Get a plan', 'Use my own AI key', 'Not now'])
-    const connect = gateScreen('choose', { claim_state: 'claimed', claim_url: null, account: null, plan: { kind: 'pack', label: null }, balance_micros: 2_500_000, top_up_url: 'x', linked_at: null })
-    expect(connect.title).toBe(WORDS.connectTitle)
-    expect(connect.body).toBe('You are signed in to publik. You have publik credit. Use it for Lunara AI, or use your own AI key.')
-    expect(JSON.stringify([choose, connect])).not.toMatch(/@mann|\$2\.50/)
-    expect(connect.buttons).toEqual([
-      { action: 'connect', label: 'Use my publik plan' },
-      { action: 'own_key', label: 'Use my own AI key' },
-      { action: 'not_now', label: 'Not now' },
-    ])
-    // Phone words: no "click", "browser" or "computer" on any gate screen.
-    expect(JSON.stringify([gateScreen('sign_in', null), choose, connect])).not.toMatch(/click|browser|computer/i)
+    // Phone words: no "click", "computer" or "publik page" on any gate screen.
+    expect(JSON.stringify([gateScreen('sign_in', null), gateScreen('unreachable', null)])).not.toMatch(/click|computer|publik page/i)
+  })
+
+  it('no gate screen names a plan, a price or a place to buy, on any storefront', () => {
+    for (const storefront of ['USA', 'CAN', 'GBR', null]) {
+      _setStorefrontForTests(storefront)
+      const text = JSON.stringify([gateScreen('sign_in', null, NO_SIGN_IN_LINK), gateScreen('unreachable', null)])
+      expect(text).not.toMatch(/plan|price|\$|pack|credit|google|search|buy|subscribe/i)
+    }
   })
 
   it('the module file holds what the publik scan looks for, in code', () => {
@@ -329,79 +324,37 @@ describe('the gate words', () => {
     expect(code).toContain("'app_opened'")
     expect(code).toMatch(/export const APP_SLUG = "lunara"/)
   })
-})
 
-describe('purchase links: US App Store storefront only', () => {
-  const empty = { claim_state: 'claimed' as const, claim_url: null, account: null, plan: { kind: 'none' as const, label: null }, balance_micros: 0, top_up_url: 'https://publikhq.com/wallet?top_up=1', linked_at: null }
-
-  it('any other storefront, or an unknown one: no link, no button, no price; Check for my plan, Use my own AI key and Not now stay', () => {
-    for (const storefront of ['CAN', 'GBR', 'IND', null]) {
-      _setStorefrontForTests(storefront)
-      const choose = gateScreen('choose', empty)
-      expect(choose.body).toBe('You are signed in to publik. Lunara AI needs a publik plan or your own AI key. To get a plan, search for "publik" on Google. Then tap Check for my plan.')
-      expect(choose.buttons).toEqual([
-        { action: 'check_plan', label: 'Check for my plan' },
-        { action: 'own_key', label: 'Use my own AI key' },
-        { action: 'not_now', label: 'Not now' },
-      ])
-      expect(JSON.stringify(choose)).not.toMatch(/Get a plan|Add a plan|https?:|\$\d/)
-      const connect = gateScreen('choose', { ...empty, plan: { kind: 'plan', label: null } })
-      expect(connect.buttons.map((b) => b.label)).toEqual(['Use my publik plan', 'Use my own AI key', 'Not now'])
+  it('the sign-in code opens no browser: no Browser.open, no window.open, no openUrl, no SFSafariViewController', () => {
+    const strip = (path: string) =>
+      readFileSync(new URL(path, import.meta.url), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '')
+    for (const path of ['./publik.ts', './embeddedSignIn.ts', '../components/PublikGate.tsx', '../components/PublikSignInFrame.tsx']) {
+      const code = strip(path)
+      expect(code, path).not.toMatch(/Browser\.open|window\.open|openUrl|App\.openUrl|SFSafari|publikSheet/)
     }
-  })
-
-  it('the US storefront keeps Get a plan', () => {
-    _setStorefrontForTests('USA')
-    expect(gateScreen('choose', empty).buttons.map((b) => b.label)).toEqual(['Get a plan', 'Use my own AI key', 'Not now'])
-  })
-
-  it('"Not now" on the plan screen keeps the sign-in, sets no answer, and opens Lunara (required mode too)', async () => {
-    net.wallets = [claimedEmpty]
-    const { ui, screens } = scriptedUI({ [WORDS.chooseTitle]: 'Not now' })
-    const run = ensureSignedIn(ui)
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(await run).toMatchObject({ choice: null, chosenNow: false })
-    expect(screens.map((s) => s.title)).toEqual([WORDS.chooseTitle])
-    expect(settings.store.has('publikChoice')).toBe(false)
-  })
-
-  it('outside the US the gate opens no purchase page: Check for my plan reads the account again', async () => {
-    _setStorefrontForTests('CAN')
-    net.wallets = [claimedEmpty, claimedEmpty, claimedPlan]
-    const { ui, screens, opened } = scriptedUI({ [WORDS.chooseTitle]: 'Check for my plan' })
-    const run = ensureSignedIn(ui)
-    await vi.advanceTimersByTimeAsync(5_000)
-    expect(await run).toMatchObject({ choice: 'publik', chosenNow: true })
-    expect(opened).toEqual([])
-    expect(screens.map((s) => [s.title, s.note])).toEqual([
-      [WORDS.chooseTitle, null],
-      [WORDS.chooseTitle, 'No plan on your publik account yet. To get a plan, search for "publik" on Google.'],
-      [WORDS.connectTitle, null],
-    ])
+    const swift = readFileSync(new URL('../../ios/App/App/LunaraNativePlugin.swift', import.meta.url), 'utf8')
+    expect(swift).not.toMatch(/SFSafariViewController|import SafariServices|publikSheet/)
   })
 })
 
-describe('ensureSignedIn against a fake publik', () => {
-  it('sign in, get a plan, connect it, then count the open with the install key', async () => {
-    net.wallets = [anonymous, anonymous, anonymous, claimedEmpty, claimedEmpty, claimedEmpty, claimedPlan]
-    const { ui, screens, opened } = scriptedUI()
+describe('Sign in with publik runs in a frame inside the app', () => {
+  it('sign in, the frame says done, the gate reads the wallet again and lets the person in; then counts the open', async () => {
+    net.wallets = [anonymous, claimedEmpty]
+    const { ui, screens, signIns } = scriptedUI()
     const result = ensureSignedIn(ui)
-    await vi.advanceTimersByTimeAsync(20_000)
+    await vi.advanceTimersByTimeAsync(5_000)
     const gate = await result
-    expect(screens.map((s) => [s.title, s.note])).toEqual([
-      [WORDS.title, null],
-      [WORDS.title, WORDS.waiting],
-      [WORDS.chooseTitle, null],
-      [WORDS.chooseTitle, WORDS.planWaiting],
-      [WORDS.connectTitle, null],
-    ])
-    expect(screens[4]!.body).toBe('You are signed in to publik. You have a publik plan. Use it for Lunara AI, or use your own AI key.')
-    // Sign-in opens publik's bare in-app page; the US "Get a plan" link stays on the normal site.
-    expect(opened).toEqual(['https://publikhq.com/claim/abc?in_app=1', 'https://publikhq.com/wallet?top_up=1'])
-    expect(native.closed).toBe(2) // the in-app browser closes when publik says sign-in, then the plan, is done
-    expect(gate).toMatchObject({ key: 'pk_live_gatetest', choice: 'publik', chosenNow: true, offline: false })
-    expect(settings.store.get('publikChoice')).toBe('publik')
+    expect(screens.map((s) => [s.id, s.note])).toEqual([['sign_in', null]])
+    // publik sent no embed_url: the app made it from claim_url. Never a browser, never a sheet.
+    expect(signIns).toEqual([EMBED])
+    expect(native.browserOpened).toEqual([])
+    expect(native.external).toEqual([])
+    expect(gate).toMatchObject({ key: 'pk_live_gatetest', choice: null, offline: false })
+    expect(gate).not.toHaveProperty('chosenNow')
     expect(settings.store.get('publikClaimState')).toBe('claimed')
+    expect(walletCalls()).toHaveLength(2) // one before the frame, one after "done"; none while it was open
 
     // Usage counting: after the gate, with the install key, the telemetry fields and nothing else.
     const events = telemetryCalls()
@@ -409,7 +362,7 @@ describe('ensureSignedIn against a fake publik', () => {
     expect(events[0]!.auth).toBe('Bearer pk_live_gatetest')
     const first = JSON.parse(events[0]!.body!) as Record<string, unknown>
     expect(Object.keys(first).sort()).toEqual(['app', 'app_version', 'event', 'install_id', 'os', 'v'])
-    expect(first).toMatchObject({ v: 1, app: 'lunara', event: 'app_opened', app_version: '0.2.7', os: 'ios' })
+    expect(first).toMatchObject({ v: 1, app: 'lunara', event: 'app_opened', os: 'ios' })
     expect(String(first.install_id)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     await vi.advanceTimersByTimeAsync(30 * 60_000)
     expect(JSON.parse(telemetryCalls()[1]!.body!)).toMatchObject({ event: 'active_session', install_id: first.install_id })
@@ -420,33 +373,110 @@ describe('ensureSignedIn against a fake publik', () => {
     expect(JSON.stringify(screens)).not.toContain('pk_live')
   })
 
-  it('Use my own key is stored, and the next start skips the plan screen', async () => {
-    net.wallets = [claimedEmpty]
-    const first = scriptedUI({ [WORDS.chooseTitle]: 'Use my own AI key' })
-    const run = ensureSignedIn(first.ui)
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(await run).toMatchObject({ choice: 'own_key', chosenNow: true })
-    expect(first.screens.map((s) => s.title)).toEqual([WORDS.chooseTitle])
-
-    _resetPublikForTests()
-    const second = scriptedUI()
-    const again = ensureSignedIn(second.ui)
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(await again).toMatchObject({ choice: 'own_key', chosenNow: false })
-    expect(second.screens).toEqual([])
+  it('uses embed_url from publik as it is', async () => {
+    net.embedUrl = 'https://publikhq.com/embed/claim/XY12'
+    net.wallets = [anonymous, claimedEmpty]
+    const { ui, signIns } = scriptedUI()
+    const run = ensureSignedIn(ui)
+    await vi.advanceTimersByTimeAsync(5_000)
+    await run
+    expect(signIns).toEqual(['https://publikhq.com/embed/claim/XY12'])
   })
 
-  it('there is no other way past the sign-in screen while publik says anonymous', async () => {
+  it('an embed_url on another host, or a plan page, is never framed: the app uses claim_url made /embed/claim/', async () => {
+    for (const bad of ['https://evil.example/embed/claim/abc', 'https://publikhq.com/embed/plan/ticket123', 'http://publikhq.com/embed/claim/abc']) {
+      _resetPublikForTests()
+      net.calls = []
+      net.embedUrl = bad
+      net.wallets = [anonymous, claimedEmpty]
+      const { ui, signIns } = scriptedUI()
+      const run = ensureSignedIn(ui)
+      await vi.advanceTimersByTimeAsync(5_000)
+      await run
+      expect(signIns).toEqual([EMBED])
+    }
+  })
+
+  it('no wallet check while the frame is open, however long; one read right after "done"', async () => {
+    net.wallets = [anonymous]
+    const { ui, signIns, end } = scriptedUI({}, 'wait')
+    const run = ensureSignedIn(ui)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(signIns).toEqual([EMBED])
+    const before = walletCalls().length
+    await vi.advanceTimersByTimeAsync(15 * 60_000)
+    expect(walletCalls().length).toBe(before)
+    net.wallets = [claimedPlan]
+    end('done')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(walletCalls().length).toBe(before + 1)
+    expect(await run).toMatchObject({ key: 'pk_live_gatetest', offline: false })
+  })
+
+  it('"done" while publik still writes the claim: the gate reads again (up to 3 times) before any screen', async () => {
+    net.wallets = [anonymous, anonymous, anonymous, claimedEmpty]
     const { ui, screens } = scriptedUI()
+    const run = ensureSignedIn(ui)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await run
+    expect(screens.map((s) => s.id)).toEqual(['sign_in'])
+  })
+
+  it('Close in the frame: the sign-in screen shows again, and there is no other way past it while publik says anonymous', async () => {
+    const { ui, screens, signIns } = scriptedUI({}, 'closed')
     let passed = false
     void ensureSignedIn(ui).then(() => {
       passed = true
     })
     await vi.advanceTimersByTimeAsync(11 * 60_000)
     expect(passed).toBe(false)
-    expect(screens.every((s) => s.title === WORDS.title && s.buttons.length === 1)).toBe(true)
-    expect(screens.at(-1)!.note).toBe(WORDS.timeout)
+    expect(signIns.length).toBeGreaterThan(1)
+    expect(new Set(signIns)).toEqual(new Set([EMBED]))
+    expect(screens.every((s) => s.id === 'sign_in' && s.buttons.length === 1 && s.note === null)).toBe(true)
     expect(telemetryCalls()).toHaveLength(0)
+    expect(native.browserOpened).toEqual([])
+  })
+
+  it('a frame that fails (the UI throws) counts as closed: the gate never freezes and opens no browser', async () => {
+    const screens: GateScreen[] = []
+    let shown = 0
+    void ensureSignedIn({
+      show(screen) {
+        screens.push(screen)
+        return ++shown === 1 ? Promise.resolve<GateAction>('sign_in') : new Promise<GateAction>(() => {})
+      },
+      signIn: () => Promise.reject(new Error('no frame')),
+    })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(screens.map((s) => s.id)).toEqual(['sign_in', 'sign_in'])
+    expect(native.browserOpened).toEqual([])
+  })
+
+  it('a signed-in phone opens with no screen: no plan screen for an adult, a minor, or a phone with no age yet', async () => {
+    for (const birthYear of ['1990', String(new Date().getFullYear() - 15), null]) {
+      _resetPublikForTests()
+      if (birthYear) settings.store.set('birthYear', birthYear)
+      else settings.store.delete('birthYear')
+      net.wallets = [claimedEmpty]
+      const { ui, screens, signIns } = scriptedUI()
+      const run = ensureSignedIn(ui)
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(await run).toMatchObject({ choice: null })
+      expect(screens).toEqual([])
+      expect(signIns).toEqual([])
+    }
+  })
+
+  it('a choice kept from an earlier version is returned as it is; the gate asks nothing', async () => {
+    settings.store.set('publikChoice', 'own_key')
+    vault.store.set('publik-api-key', 'pk_live_saved')
+    settings.store.set('publikClaimState', 'claimed')
+    net.wallets = [claimedEmpty]
+    const { ui, screens } = scriptedUI()
+    const run = ensureSignedIn(ui)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(await run).toMatchObject({ key: 'pk_live_saved', choice: 'own_key' })
+    expect(screens).toEqual([])
   })
 
   it('offline before the first sign-in: "publik is not reachable" and Retry, nothing else', async () => {
@@ -507,52 +537,89 @@ describe('ensureSignedIn against a fake publik', () => {
     expect(net.calls.filter((c) => c.url.endsWith('/api/v1/installs'))).toHaveLength(2)
     expect(screens).toEqual([{ id: 'unreachable', title: WORDS.title, body: 'This key is not valid.', note: null, buttons: [{ action: 'retry', label: 'Retry' }] }])
   })
+})
 
-  it('checks every 3 s in the foreground, never in the background, and at once on return', async () => {
-    const { ui, screens } = scriptedUI()
-    void ensureSignedIn(ui)
-    await vi.advanceTimersByTimeAsync(7_000) // pressed Sign in; two checks while waiting
-    expect(screens.at(-1)!.note).toBe(WORDS.waiting)
-    native.appState!({ isActive: false }) // the person is in the browser app
-    const before = walletCalls().length
-    await vi.advanceTimersByTimeAsync(12 * 60_000) // longer than the 10-minute limit
-    expect(walletCalls().length).toBe(before)
-    net.wallets = [claimedPlan]
-    native.appState!({ isActive: true })
-    await vi.advanceTimersByTimeAsync(10) // no 3-second wait: the return wakes the check
-    expect(walletCalls().length).toBe(before + 2) // the check that saw the sign-in, then the gate's next read
-    expect(screens.some((s) => s.note === WORDS.timeout)).toBe(false)
-    expect(screens.at(-1)!.title).toBe(WORDS.connectTitle)
+describe('embed URL rules', () => {
+  it('embedUrlFor: publik\'s embed_url as it is; else claim_url with /claim/ made /embed/claim/, with no query and no fragment', () => {
+    expect(embedUrlFor('https://publikhq.com/embed/claim/XY12', 'https://publikhq.com/claim/abc')).toBe('https://publikhq.com/embed/claim/XY12')
+    expect(embedUrlFor(null, 'https://publikhq.com/claim/abc')).toBe(EMBED)
+    expect(embedUrlFor(undefined, 'https://publikhq.com/claim/abc?in_app=1&app=lunara#top')).toBe(EMBED)
+    expect(embedUrlFor('https://evil.example/embed/claim/abc', 'https://publikhq.com/claim/abc')).toBe(EMBED)
+    // publik's in-app plan page is never the sign-in page.
+    expect(embedUrlFor('https://publikhq.com/embed/plan/ticket123', null)).toBeNull()
+    expect(embedUrlFor(null, 'https://evil.example/claim/abc')).toBeNull()
+    expect(embedUrlFor(null, 'https://publikhq.com/wallet')).toBeNull()
+    expect(embedUrlFor(null, null)).toBeNull()
+    expect(embedUrlFor(null, 'not a url')).toBeNull()
   })
 
-  it('closing the in-app browser checks at once', async () => {
-    const { ui } = scriptedUI()
-    void ensureSignedIn(ui)
-    await vi.advanceTimersByTimeAsync(10)
-    const before = walletCalls().length
-    native.browserFinished!()
-    await vi.advanceTimersByTimeAsync(10)
-    expect(walletCalls().length).toBe(before + 1)
+  it('isEmbedClaimUrl: this publik\'s /embed/claim/<CODE> over https only', () => {
+    expect(isEmbedClaimUrl('https://publikhq.com/embed/claim/abc')).toBe(true)
+    expect(isEmbedClaimUrl('https://publikhq.com/embed/claim/')).toBe(false)
+    expect(isEmbedClaimUrl('https://publikhq.com/embed/done')).toBe(false)
+    expect(isEmbedClaimUrl('https://publikhq.com/embed/plan/x')).toBe(false)
+    expect(isEmbedClaimUrl('http://publikhq.com/embed/claim/abc')).toBe(false)
+    expect(isEmbedClaimUrl('https://www.publikhq.com.evil.example/embed/claim/abc')).toBe(false)
+    expect(isEmbedClaimUrl('https://publikhq.com/embed/claim/a b')).toBe(false)
+    expect(isEmbedClaimUrl('https://publikhq.com/embed/claim/a\\b')).toBe(false)
+    expect(isEmbedClaimUrl(null)).toBe(false)
+  })
+})
+
+describe('3.1.1: publik AI use and the one purchase link follow the App Store storefront', () => {
+  it('publik AI is offered in the iOS app on the US storefront only; Android is not changed', async () => {
+    _setStorefrontForTests('USA')
+    expect(await publikAvailable()).toBe(true)
+    expect(await publikAiBlockedByStorefront()).toBe(false)
+    for (const storefront of ['CAN', 'GBR', 'IND', null]) {
+      _setStorefrontForTests(storefront)
+      expect(await publikAvailable()).toBe(false)
+      expect(await publikAiBlockedByStorefront()).toBe(true)
+    }
+    runtime.nativePlatform = 'android'
+    _setStorefrontForTests(null)
+    expect(await publikAvailable()).toBe(true)
+    expect(await publikAiBlockedByStorefront()).toBe(false)
   })
 
-  it('a known minor and a browser build skip the plan screen', async () => {
-    settings.store.set('birthYear', String(new Date().getFullYear() - 15))
-    net.wallets = [claimedEmpty]
-    const minor = scriptedUI()
-    const run = ensureSignedIn(minor.ui)
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(await run).toMatchObject({ choice: null })
-    expect(minor.screens).toEqual([])
+  it('outside the US a stored "publik" provider falls back to the own-key path', async () => {
+    settings.store.set('aiProvider', 'publik')
+    _setStorefrontForTests('USA')
+    expect(await activeAiProvider()).toBe('publik')
+    _setStorefrontForTests('DEU')
+    expect(await activeAiProvider()).toBe('anthropic')
+  })
 
-    _resetPublikForTests()
-    settings.store.set('birthYear', '1990')
-    runtime.isNative = false
-    runtime.nativePlatform = 'web'
-    const web = scriptedUI()
-    const webRun = ensureSignedIn(web.ui)
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(await webRun).toMatchObject({ choice: null })
-    expect(web.screens).toEqual([])
+  it('the US link opens in Safari, outside the app, and only on the US storefront of the iOS app', async () => {
+    _setStorefrontForTests('USA')
+    expect(await openPurchaseLink('https://publikhq.com/wallet?top_up=1')).toBe(true)
+    expect(native.external).toEqual(['https://publikhq.com/wallet?top_up=1'])
+    for (const storefront of ['CAN', 'GBR', null]) {
+      _setStorefrontForTests(storefront)
+      expect(await openPurchaseLink('https://publikhq.com/wallet?top_up=1')).toBe(false)
+    }
+    runtime.nativePlatform = 'android'
+    _setStorefrontForTests('USA')
+    expect(await openPurchaseLink('https://publikhq.com/wallet?top_up=1')).toBe(false)
+    expect(native.external).toEqual(['https://publikhq.com/wallet?top_up=1'])
+    expect(native.browserOpened).toEqual([])
+  })
+
+  it('the US link never opens a sign-in page or a frame page in Safari, and never another host', async () => {
+    expect(purchaseLinkTarget('https://publikhq.com/claim/HK7F')).toBe('https://publikhq.com/wallet')
+    expect(purchaseLinkTarget('https://publikhq.com/in-app/claim/HK7F')).toBe('https://publikhq.com/wallet')
+    expect(purchaseLinkTarget('https://publikhq.com/embed/plan/ticket123')).toBe('https://publikhq.com/wallet')
+    expect(purchaseLinkTarget('https://publikhq.com/dashboard/api/add')).toBe('https://publikhq.com/dashboard/api/add')
+    expect(purchaseLinkTarget('https://evil.example/wallet')).toBeNull()
+    expect(purchaseLinkTarget(null)).toBeNull()
+    _setStorefrontForTests('USA')
+    expect(await openPurchaseLink('https://evil.example/wallet')).toBe(false)
+    expect(await openPurchaseLink('https://publikhq.com/claim/HK7F')).toBe(true)
+    expect(native.external).toEqual(['https://publikhq.com/wallet'])
+  })
+
+  it('onboarding has no AI step in the phone app (no plan or price there)', () => {
+    expect(onboardingSkipsAiStep()).toBe(true)
   })
 })
 
@@ -563,9 +630,9 @@ describe('the self-test and the test hook', () => {
     const { ui, screens } = scriptedUI()
     void ensureSignedIn(ui)
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.7'])
+    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.8'])
     expect(net.calls.map((c) => c.url)).toEqual(['https://publikhq.com/api/v1/installs', 'https://publikhq.com/api/v1/wallet'])
-    expect(JSON.parse(net.calls[0]!.body!)).toMatchObject({ app_slug: 'lunara', app_version: '0.2.7', os: 'ios' })
+    expect(JSON.parse(net.calls[0]!.body!)).toMatchObject({ app_slug: 'lunara', os: 'ios' })
     expect(screens).toEqual([])
     log.mockRestore()
   })
@@ -595,17 +662,43 @@ describe('the self-test and the test hook', () => {
     log.mockRestore()
   })
 
-  it('PUBLIK_API_BASE_URL points every call at another publik', async () => {
+  it('PUBLIK_API_BASE_URL points every call, and the sign-in frame, at another publik', async () => {
     native.launch = { PUBLIK_API_BASE_URL: 'http://127.0.0.1:8787/api/v1/' }
-    net.wallets = [anonymous, anonymous, claimedPlan]
-    const { ui, opened } = scriptedUI({ [WORDS.connectTitle]: 'Use my publik plan' })
+    net.wallets = [anonymous, claimedPlan]
+    const { ui, signIns } = scriptedUI()
     const run = ensureSignedIn(ui)
     await vi.advanceTimersByTimeAsync(10_000)
     await run
-    expect(opened).toEqual(['http://127.0.0.1:8787/claim/abc?in_app=1'])
-    expect(net.calls.length).toBeGreaterThan(3)
+    expect(signIns).toEqual(['http://127.0.0.1:8787/embed/claim/abc'])
+    expect(net.calls.length).toBeGreaterThan(2)
     expect(net.calls.every((c) => c.url.startsWith('http://127.0.0.1:8787/api/v1/'))).toBe(true)
     expect(telemetryCalls()).toHaveLength(1)
+  })
+
+  it('PUBLIK_TEST_SIGN_IN (test builds only): presses Sign in once by itself and prints the pass line when the gate lets the person in', async () => {
+    native.launch = { PUBLIK_TEST_SIGN_IN: '1' }
+    net.wallets = [anonymous, claimedEmpty]
+    settings.store.delete('birthYear')
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const { ui, screens, signIns } = scriptedUI({ [WORDS.title]: 'wait' })
+    const run = ensureSignedIn(ui)
+    await vi.advanceTimersByTimeAsync(4_000)
+    await run
+    expect(signIns).toEqual([EMBED])
+    expect(screens).toEqual([])
+    expect(native.testLines).toEqual(['publik sign-in test: passed lunara 0.2.8'])
+    log.mockRestore()
+  })
+
+  it('a production bundle ignores PUBLIK_TEST_SIGN_IN', async () => {
+    vi.stubEnv('DEV', false)
+    _resetPublikForTests()
+    native.launch = { PUBLIK_TEST_SIGN_IN: '1' }
+    const { ui, signIns } = scriptedUI({ [WORDS.title]: 'wait' })
+    void ensureSignedIn(ui)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(signIns).toEqual([])
+    expect(native.testLines).toEqual([])
   })
 })
 
@@ -629,38 +722,6 @@ describe('usage counting can be turned off', () => {
     await vi.advanceTimersByTimeAsync(1_000)
     await run
     expect(telemetryCalls()).toHaveLength(0)
-  })
-})
-
-describe('the plan screen waits until the age is known (required mode)', () => {
-  it('first start: sign-in only; after onboarding saves an adult age, the gate asks the plan', async () => {
-    settings.store.delete('birthYear') // a first start: onboarding has not asked the age yet
-    net.wallets = [anonymous, anonymous, claimedEmpty]
-    const first = scriptedUI()
-    const run = ensureSignedIn(first.ui)
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(await run).toMatchObject({ choice: null, chosenNow: false })
-    expect(first.screens.map((s) => s.title)).toEqual([WORDS.title, WORDS.title])
-    expect(telemetryCalls()).toHaveLength(1) // signed in: counting starts
-
-    // Onboarding saved the age (an adult). The gate runs again (PublikGate askPlanAfterOnboarding).
-    settings.store.set('birthYear', '1990')
-    const after = scriptedUI({ [WORDS.chooseTitle]: 'Use my own AI key' })
-    const again = ensureSignedIn(after.ui)
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(await again).toMatchObject({ choice: 'own_key', chosenNow: true })
-    expect(after.screens.map((s) => s.title)).toEqual([WORDS.chooseTitle])
-    expect(telemetryCalls()).toHaveLength(1) // one app_opened per start
-  })
-
-  it('after onboarding saves a minor age, the gate never asks the plan', async () => {
-    settings.store.set('birthYear', String(new Date().getFullYear() - 14))
-    net.wallets = [claimedEmpty]
-    const { ui, screens } = scriptedUI()
-    const run = ensureSignedIn(ui)
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(await run).toMatchObject({ choice: null })
-    expect(screens).toEqual([])
   })
 })
 
@@ -695,7 +756,7 @@ describe('PUBLIK_GATE_MODE and APP_STORE_BUILD build settings', () => {
 
 describe('required mode: the wall', () => {
   it('no screen offers "Not now"', async () => {
-    const { ui, screens } = scriptedUI()
+    const { ui, screens } = scriptedUI({}, 'closed')
     void ensureSignedIn(ui)
     await vi.advanceTimersByTimeAsync(20_000)
     expect(screens.length).toBeGreaterThan(0)
@@ -734,30 +795,21 @@ describe('optional mode: no wall, sign-in on demand', () => {
     expect(telemetryCalls()).toHaveLength(0)
   })
 
-  it('sign in from Lunara AI, then the plan screen; counting starts only after sign-in', async () => {
-    net.wallets = [anonymous, anonymous, claimedEmpty]
-    const { ui, screens } = scriptedUI({ [WORDS.chooseTitle]: 'Use my own AI key' })
+  it('sign in from Lunara AI in the frame; no plan screen; counting starts only after sign-in', async () => {
+    net.wallets = [anonymous, claimedEmpty]
+    const { ui, screens, signIns } = scriptedUI()
     const run = signInOnDemand(ui)
-    await vi.advanceTimersByTimeAsync(2_000)
-    expect(telemetryCalls()).toHaveLength(0) // still anonymous
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(await run).toMatchObject({ choice: 'own_key', chosenNow: true, offline: false })
-    expect(screens.map((s) => s.title)).toEqual([WORDS.title, WORDS.title, WORDS.chooseTitle])
-    expect(screens.at(-1)!.buttons.map((b) => b.label)).toEqual(['Get a plan', 'Use my own AI key', 'Not now'])
+    await vi.advanceTimersByTimeAsync(500)
+    expect(telemetryCalls()).toHaveLength(0) // still anonymous: the frame is open
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await run).toMatchObject({ choice: null, offline: false })
+    expect(screens.map((s) => s.id)).toEqual(['sign_in'])
+    expect(signIns).toEqual([EMBED])
     expect(telemetryCalls()).toHaveLength(1)
+    // Signed in: Lunara AI opens without the gate, for an adult or a minor (no plan question).
     expect(await needsSignInOnDemand()).toBe(false)
-  })
-
-  it('"Not now" on the plan screen keeps the sign-in and asks the plan again next time', async () => {
-    net.wallets = [claimedEmpty]
-    const { ui } = scriptedUI({ [WORDS.chooseTitle]: 'Not now' })
-    const run = signInOnDemand(ui)
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(await run).toMatchObject({ choice: null, chosenNow: false })
-    expect(await signedInHere()).toBe(true)
-    expect(await needsSignInOnDemand()).toBe(true) // an adult with no answer yet
     settings.store.set('birthYear', String(new Date().getFullYear() - 15))
-    expect(await needsSignInOnDemand()).toBe(false) // a minor never sees the plan screen
+    expect(await needsSignInOnDemand()).toBe(false)
   })
 
   it('the self-test also runs in optional mode', async () => {
@@ -765,92 +817,12 @@ describe('optional mode: no wall, sign-in on demand', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     void openWithoutWall()
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.7'])
+    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.8'])
     log.mockRestore()
   })
 })
 
-describe('the sign-in sheet closes by itself (iOS: the native shell checks while it covers the app)', () => {
-  it('the gate opens the sign-in page with the wallet check: every 3 s, 8 s per check, for "claimed"; the plan page for "plan"', async () => {
-    net.wallets = [anonymous, anonymous, anonymous, claimedEmpty, claimedEmpty, claimedEmpty, claimedPlan]
-    const { ui, opened, watches } = scriptedUI()
-    const run = ensureSignedIn(ui)
-    await vi.advanceTimersByTimeAsync(20_000)
-    await run
-    expect(opened).toEqual(['https://publikhq.com/claim/abc?in_app=1', 'https://publikhq.com/wallet?top_up=1'])
-    expect(watches).toEqual([
-      { walletUrl: 'https://publikhq.com/api/v1/wallet', key: 'pk_live_gatetest', until: 'claimed' },
-      { walletUrl: 'https://publikhq.com/api/v1/wallet', key: 'pk_live_gatetest', until: 'plan' },
-    ])
-    // The gate is through: the native check stops, and the sheet was closed twice (sign-in, then the plan).
-    expect(native.watchStops).toBe(1)
-    expect(native.sheetCloses).toBe(2)
-  })
-
-  it('openPublikSheet: iOS uses the native sheet with the check; a failed native call falls back to the plugin sheet; Android uses a Custom Tab', async () => {
-    const watch: SheetWatch = { walletUrl: 'https://publikhq.com/api/v1/wallet', key: 'pk_live_x', until: 'claimed' }
-    openPublikSheet('https://publikhq.com/claim/abc?in_app=1', watch)
-    await vi.advanceTimersByTimeAsync(0)
-    expect(native.sheets).toEqual([{ url: 'https://publikhq.com/claim/abc?in_app=1', ...watch }])
-    expect(native.browserOpened).toEqual([])
-    native.sheetOpenFails = true
-    openPublikSheet('https://publikhq.com/in-app/privacy')
-    await vi.advanceTimersByTimeAsync(0)
-    expect(native.browserOpened).toEqual(['https://publikhq.com/in-app/privacy'])
-    runtime.nativePlatform = 'android'
-    openPublikSheet('https://publikhq.com/claim/abc?in_app=1', watch)
-    await vi.advanceTimersByTimeAsync(0)
-    expect(native.browserOpened).toEqual(['https://publikhq.com/in-app/privacy', 'https://publikhq.com/claim/abc?in_app=1'])
-    expect(native.sheets).toHaveLength(1)
-  })
-
-  it('the native sheet closing (by itself or by hand) checks at once: no 3-second wait', async () => {
-    const { ui, screens } = scriptedUI()
-    void ensureSignedIn(ui)
-    await vi.advanceTimersByTimeAsync(10)
-    expect(screens.at(-1)!.note).toBe(WORDS.waiting)
-    net.wallets = [claimedPlan]
-    const before = walletCalls().length
-    native.sheetEvent!({ state: 'done' })
-    await vi.advanceTimersByTimeAsync(10)
-    expect(walletCalls().length).toBeGreaterThan(before)
-    expect(screens.at(-1)!.title).toBe(WORDS.connectTitle)
-  })
-
-  it('PUBLIK_TEST_SIGN_IN (test builds only): presses Sign in once by itself and prints the pass line when the gate lets the person in', async () => {
-    native.launch = { PUBLIK_TEST_SIGN_IN: '1' }
-    net.wallets = [anonymous, anonymous, claimedEmpty]
-    settings.store.delete('birthYear')
-    const { ui, screens, opened } = scriptedUI({ [WORDS.title]: 'wait' })
-    const run = ensureSignedIn(ui)
-    await vi.advanceTimersByTimeAsync(4_000)
-    await run
-    expect(opened).toEqual(['https://publikhq.com/claim/abc?in_app=1'])
-    expect(screens.map((s) => s.note)).toEqual([WORDS.waiting])
-    expect(native.testLines).toEqual(['publik sign-in test: passed lunara 0.2.7'])
-  })
-
-  it('a production bundle ignores PUBLIK_TEST_SIGN_IN', async () => {
-    vi.stubEnv('DEV', false)
-    _resetPublikForTests()
-    native.launch = { PUBLIK_TEST_SIGN_IN: '1' }
-    const { ui, opened } = scriptedUI({ [WORDS.title]: 'wait' })
-    void ensureSignedIn(ui)
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(opened).toEqual([])
-    expect(native.testLines).toEqual([])
-  })
-})
-
-describe('the in-app sheet opens only publik\'s bare in-app pages', () => {
-  it('sign-in: claim_url with in_app=1; every other query value and the fragment stay', () => {
-    expect(inAppClaimUrl('https://publikhq.com/claim/abc')).toBe('https://publikhq.com/claim/abc?in_app=1')
-    expect(inAppClaimUrl('https://publikhq.com/claim/abc?app=lunara&ref=x%20y')).toBe('https://publikhq.com/claim/abc?app=lunara&ref=x%20y&in_app=1')
-    expect(inAppClaimUrl('https://publikhq.com/claim/abc?app=lunara#top')).toBe('https://publikhq.com/claim/abc?app=lunara&in_app=1#top')
-    expect(inAppClaimUrl('https://publikhq.com/claim/abc?in_app=0&app=lunara')).toBe('https://publikhq.com/claim/abc?in_app=1&app=lunara')
-    expect(inAppClaimUrl('https://publikhq.com/claim/abc?in_app=1')).toBe('https://publikhq.com/claim/abc?in_app=1')
-  })
-
+describe('the publik pages Lunara opens from Settings and from "Report this answer"', () => {
   it('account deletion and the privacy policy are the in-app pages, not the site pages', () => {
     expect(accountDeletionUrl()).toBe('https://publikhq.com/in-app/delete-account')
     expect(publikPrivacyUrl()).toBe('https://publikhq.com/in-app/privacy')
@@ -890,13 +862,14 @@ describe('Report this answer (App Store rule 1.2)', () => {
 })
 
 describe('publik sent no sign-in link', () => {
-  it('opens no other page; says so and waits for another try', async () => {
+  it('opens no frame and no other page; says so and waits for another try', async () => {
     net.noClaimUrl = true
     net.wallets = [anonymous]
-    const { ui, screens, opened } = scriptedUI()
+    const { ui, screens, signIns } = scriptedUI()
     void ensureSignedIn(ui)
     await vi.advanceTimersByTimeAsync(5_000)
-    expect(opened).toEqual([])
+    expect(signIns).toEqual([])
+    expect(native.browserOpened).toEqual([])
     expect(NO_SIGN_IN_LINK).toBe('publik sent no sign-in link. Try again.')
     expect(screens.map((s) => [s.title, s.note])).toEqual([
       [WORDS.title, null],
@@ -946,7 +919,7 @@ function retryingUI() {
       screens.push(screen)
       return screen.id === 'unreachable' ? Promise.resolve<GateAction>('retry') : new Promise<GateAction>(() => {})
     },
-    openUrl() {},
+    signIn: () => new Promise(() => {}),
   }
   return { ui, screens }
 }
@@ -1022,7 +995,7 @@ describe('a vault item that cannot be read never locks the person out', () => {
           retry = resolve
         })
       },
-      openUrl() {},
+      signIn: () => new Promise(() => {}),
     })
     await vi.advanceTimersByTimeAsync(1_000)
     expect(screens.map((s) => [s.id, s.body])).toEqual([['unreachable', 'Unlock your iPhone, then tap Retry.']])
@@ -1107,39 +1080,31 @@ describe('the gate never freezes', () => {
     expect(screens.map((s) => [s.id, s.body])).toEqual([['sign_in', WORDS.signInBody]])
   })
 
-  it('a storage hiccup while it reads the age or saves the plan answer is tried again: one plan screen, no Retry', async () => {
+  it('a storage hiccup while it reads the sign-in state is tried again: no Retry screen', async () => {
+    vault.store.set('publik-api-key', 'pk_live_saved')
+    settings.store.set('publikClaimState', 'claimed')
     net.wallets = [claimedEmpty]
-    settings.failOnce.add('get:birthYear')
-    settings.failOnce.add('set:publikChoice')
-    const screens: GateScreen[] = []
-    const run = ensureSignedIn({
-      show(screen) {
-        screens.push(screen)
-        return Promise.resolve<GateAction>(screen.id === 'unreachable' ? 'retry' : 'own_key')
-      },
-      openUrl() {},
-    })
+    settings.failOnce.add('get:publikClaimState')
+    const { ui, screens } = retryingUI()
+    const run = ensureSignedIn(ui)
     await vi.advanceTimersByTimeAsync(2_000)
-    expect(await run).toMatchObject({ choice: 'own_key', chosenNow: true })
-    expect(screens.map((s) => s.id)).toEqual(['choose'])
-    expect(settings.store.get('publikChoice')).toBe('own_key')
+    expect(await run).toMatchObject({ key: 'pk_live_saved' })
+    expect(screens).toEqual([])
   })
 
-  it('"Transaction aborted" (iOS paused the web view under the sign-in sheet): no raw text; the gate sees the claim and goes on', async () => {
-    // The person signed in while the sheet was open, then closed it by hand: the next storage read is aborted once.
+  it('"Transaction aborted" right after the frame (iOS paused the web view): no raw text; the gate sees the claim and goes on', async () => {
     net.wallets = [anonymous]
-    const { ui, screens } = scriptedUI({ [WORDS.title]: 'wait' })
-    void ensureSignedIn(ui)
+    const { ui, screens, end } = scriptedUI({}, 'wait')
+    const run = ensureSignedIn(ui)
     await vi.advanceTimersByTimeAsync(10)
-    settings.store.set('birthYear', '1990')
     net.wallets = [claimedPlan]
     settings.failOnce.add('get:publikClaimState')
     settings.failOnce.add('set:publikClaimState')
-    native.browserFinished!()
+    end('done')
     await vi.advanceTimersByTimeAsync(3_000)
+    expect(await run).toMatchObject({ key: 'pk_live_gatetest' })
     expect(JSON.stringify(screens)).not.toMatch(/Transaction aborted|database is closed/i)
-    expect(screens.map((s) => s.id)).not.toContain('unreachable')
-    expect(screens.at(-1)!.title).toBe(WORDS.connectTitle)
+    expect(screens.map((s) => s.id)).toEqual(['sign_in'])
   })
 
   it('storage that keeps failing shows fixed words with Retry, never the raw error', async () => {

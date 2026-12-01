@@ -23,6 +23,7 @@ import type { Envelope } from '../crypto/vault'
 import { applyImport, collectExport, decryptImport, encryptedExport, shareOrDownload } from '../db/transfer'
 import { PlanUseMeter } from '../components/PlanUseMeter'
 import { signInWithPublik } from '../components/PublikGate'
+import { THIRD_PARTY_NOTICE_TITLE, THIRD_PARTY_NOTICES } from '../content/licenses'
 import { pushBackup, restoreBackup } from '../lib/backup'
 import { DATA_STAYS_ON_PHONE } from '../lib/healthConsent'
 import { gateMode } from '../lib/buildFlags'
@@ -39,7 +40,6 @@ import {
   isAdultBirthYear,
   signedInHere,
   type PublikUsage,
-  setChoice,
   setUsageCounting,
   usageCountingOn,
 } from '../lib/publik'
@@ -677,15 +677,6 @@ export function Settings() {
     )
   }
 
-  async function askAiChoiceAgain() {
-    await setChoice(null)
-    setStatus(
-      optionalGate
-        ? 'Lunara asks how to pay for AI the next time you open Lunara AI.'
-        : 'Lunara asks how to pay for AI the next time it opens.',
-    )
-  }
-
   async function removeAiKey() {
     const provider = activeProvider ?? s?.provider ?? 'anthropic'
     if (provider === 'publik') return disconnectPublikApi()
@@ -1291,12 +1282,6 @@ export function Settings() {
           <span>Count my use</span>
           <span className="muted">{usageOn ? 'On ›' : 'Off ›'}</span>
         </button>
-        {s.adult && signedIn && (
-          <button className="setting-row" onClick={() => void askAiChoiceAgain()}>
-            <span>How Lunara AI is paid for</span>
-            <span className="muted">Ask again ›</span>
-          </button>
-        )}
         {signedIn && (
           <button className="setting-row" onClick={() => void signOut()} disabled={publikBusy}>
             <span>Sign out</span>
@@ -1315,7 +1300,7 @@ export function Settings() {
           {signedIn
             ? 'You signed in with publik. '
             : optionalGate
-              ? 'Lunara works without an account. Sign in with publik to use Lunara AI and its plan. '
+              ? 'Lunara works without an account. Sign in with publik to use Lunara AI. '
               : ''}
           Usage counting starts only after you sign in. When it is on, Lunara tries to send publik
           only “app opened” and “still open”, with a random ID, the app version and the phone type.
@@ -1342,6 +1327,10 @@ export function Settings() {
         Lunara is open source (AGPL-3.0). Not a medical
         device. Removing the app deletes its local history — keep an encrypted backup.
       </p>
+      <details className="muted" style={{ marginTop: 4, lineHeight: 1.5 }}>
+        <summary style={{ textAlign: 'center' }}>{THIRD_PARTY_NOTICE_TITLE}</summary>
+        <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{THIRD_PARTY_NOTICES}</pre>
+      </details>
     </div>
   )
 }

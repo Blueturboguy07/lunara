@@ -7,7 +7,7 @@ import { CalendarScreen } from './components/CalendarScreen'
 import { DoctorReport } from './components/DoctorReport'
 import { LogSheet } from './components/LogSheet'
 import { PinLock } from './components/PinLock'
-import { askPlanAfterOnboarding, RequirePublik } from './components/PublikGate'
+import { RequirePublik } from './components/PublikGate'
 import { TabBar } from './components/TabBar'
 import { ensureHealthProfile, getHealthProfile, getSetting, SK } from './db/schema'
 import { resolvePregnancyDating } from './engine/pregnancyDating'
@@ -118,8 +118,6 @@ export default function App() {
       <Onboarding
         onDone={() => {
           setOnboarded(true)
-          // Required mode: the age is known now, so an adult sees the plan screen (lib/publik.ts).
-          askPlanAfterOnboarding()
         }}
       />
     )

@@ -81,9 +81,9 @@ function phaseFor(
   if (cycleDay && (flowLogged || cycleDay <= 5)) {
     return {
       tone: 'period',
-      eyebrow: 'Period:',
-      title: `Day ${cycleDay}`,
-      body: 'Your period day, based on the flow dates you logged.',
+      eyebrow: 'Your cycle',
+      title: `Cycle day ${cycleDay} · period`,
+      body: 'Lunara counts this day from the flow dates you logged.',
     }
   }
   if (daysToOvulation === 0) {
@@ -328,7 +328,7 @@ export function Today() {
       snapshot = {
         generatedAt: new Date().toISOString(),
         headline: inPeriod
-          ? `Period · Day ${cycleDay}`
+          ? `Cycle day ${cycleDay} · period`
           : ovulationToday
             ? 'Ovulation may be today'
             : cycleDay
@@ -422,19 +422,6 @@ export function Today() {
         <section className="today-quick-actions" aria-label={`Log for ${compactDate(selectedDate)}`}>
           <button
             type="button"
-            className={data.selectedLog?.flow ? 'quick-action is-recorded' : 'quick-action'}
-            onClick={() => openSheet(selectedDate, 'flow')}
-          >
-            <span className="quick-action-circle quick-action-period" aria-hidden="true">
-              <svg viewBox="0 0 40 40">
-                <path d="M20 6c4.7 6.3 9.3 11.3 9.3 17.2A9.3 9.3 0 0 1 20 32.5a9.3 9.3 0 0 1-9.3-9.3C10.7 17.3 15.3 12.3 20 6Z" />
-                <path d="m23.2 15.3 2.9 2.9-8.9 8.9-4.1 1.2 1.2-4.1 8.9-8.9Z" />
-              </svg>
-            </span>
-            <strong>{data.selectedLog?.flow ? 'Edit period' : 'Log period'}</strong>
-          </button>
-          <button
-            type="button"
             className={
               (data.selectedLog?.symptoms?.length ?? 0) > 0
                 ? 'quick-action is-recorded'
@@ -447,7 +434,20 @@ export function Today() {
                 <path d="M20 10v20M10 20h20" />
               </svg>
             </span>
-            <strong>Symptoms</strong>
+            <strong>How I feel</strong>
+          </button>
+          <button
+            type="button"
+            className={data.selectedLog?.flow ? 'quick-action is-recorded' : 'quick-action'}
+            onClick={() => openSheet(selectedDate, 'flow')}
+          >
+            <span className="quick-action-circle quick-action-period" aria-hidden="true">
+              <svg viewBox="0 0 40 40">
+                <path d="M20 6c4.7 6.3 9.3 11.3 9.3 17.2A9.3 9.3 0 0 1 20 32.5a9.3 9.3 0 0 1-9.3-9.3C10.7 17.3 15.3 12.3 20 6Z" />
+                <path d="m23.2 15.3 2.9 2.9-8.9 8.9-4.1 1.2 1.2-4.1 8.9-8.9Z" />
+              </svg>
+            </span>
+            <strong>{data.selectedLog?.flow ? 'Period logged' : 'Period'}</strong>
           </button>
           <button
             type="button"
@@ -463,17 +463,16 @@ export function Today() {
                 <path d="M20 31.5S8.5 25 8.5 16.8c0-4.6 5.7-7.4 9-4.1L20 15l2.5-2.3c3.3-3.3 9 .5 9 4.1C31.5 25 20 31.5 20 31.5Z" />
               </svg>
             </span>
-            <strong>Sex</strong>
+            <strong>Intimacy</strong>
           </button>
         </section>
 
         <section className="daily-insights-section" aria-labelledby="pregnancy-daily-insights-title">
           <div className="section-heading daily-heading">
             <h2 id="pregnancy-daily-insights-title">
-              My daily insights
+              For{' '}
               <span className="daily-heading-when">
-                {' · '}
-                {selectedDate === today ? 'Today' : compactDate(selectedDate)}
+                {selectedDate === today ? 'today' : compactDate(selectedDate)}
               </span>
             </h2>
           </div>
@@ -617,7 +616,7 @@ export function Today() {
   const symptomPatternInsight: DailyInsight = symptomPattern
     ? {
         key: 'symptom-pattern',
-        eyebrow: 'Symptoms to expect?',
+        eyebrow: 'What may show up',
         value: symptomPattern.signal,
         detail: `${symptomPattern.evidence.occurrences} complete check-ins · ${symptomPattern.evidence.cyclesObserved} cycles · association only`,
         tone: 'teal',
@@ -625,7 +624,7 @@ export function Today() {
       }
     : {
         key: 'symptom-pattern',
-        eyebrow: 'Symptoms to expect?',
+        eyebrow: 'What may show up',
         value: 'No pattern yet',
         detail: 'Complete check-ins across at least 2 cycles to build personal evidence',
         tone: 'teal',
@@ -721,26 +720,13 @@ export function Today() {
                 : `±${data.prediction.uncertaintyDays} days`}
             </>
           ) : (
-            <>What’s important today? Learn more</>
+            <>See how Lunara reads this day</>
           )}
           <span aria-hidden="true">›</span>
         </button>
       </section>
 
       <section className="today-quick-actions" aria-label={`Log for ${compactDate(selectedDate)}`}>
-        <button
-          type="button"
-          className={data.selectedLog?.flow ? 'quick-action is-recorded' : 'quick-action'}
-          onClick={() => openSheet(selectedDate, 'flow')}
-        >
-          <span className="quick-action-circle quick-action-period" aria-hidden="true">
-            <svg viewBox="0 0 40 40">
-              <path d="M20 6c4.7 6.3 9.3 11.3 9.3 17.2A9.3 9.3 0 0 1 20 32.5a9.3 9.3 0 0 1-9.3-9.3C10.7 17.3 15.3 12.3 20 6Z" />
-              <path d="m23.2 15.3 2.9 2.9-8.9 8.9-4.1 1.2 1.2-4.1 8.9-8.9Z" />
-            </svg>
-          </span>
-          <strong>{data.selectedLog?.flow ? 'Edit period' : 'Log period'}</strong>
-        </button>
         <button
           type="button"
           className={
@@ -755,7 +741,20 @@ export function Today() {
               <path d="M20 10v20M10 20h20" />
             </svg>
           </span>
-          <strong>Symptoms</strong>
+          <strong>How I feel</strong>
+        </button>
+        <button
+          type="button"
+          className={data.selectedLog?.flow ? 'quick-action is-recorded' : 'quick-action'}
+          onClick={() => openSheet(selectedDate, 'flow')}
+        >
+          <span className="quick-action-circle quick-action-period" aria-hidden="true">
+            <svg viewBox="0 0 40 40">
+              <path d="M20 6c4.7 6.3 9.3 11.3 9.3 17.2A9.3 9.3 0 0 1 20 32.5a9.3 9.3 0 0 1-9.3-9.3C10.7 17.3 15.3 12.3 20 6Z" />
+              <path d="m23.2 15.3 2.9 2.9-8.9 8.9-4.1 1.2 1.2-4.1 8.9-8.9Z" />
+            </svg>
+          </span>
+          <strong>{data.selectedLog?.flow ? 'Period logged' : 'Period'}</strong>
         </button>
         <button
           type="button"
@@ -771,17 +770,16 @@ export function Today() {
               <path d="M20 31.5S8.5 25 8.5 16.8c0-4.6 5.7-7.4 9-4.1L20 15l2.5-2.3c3.3-3.3 9 .5 9 4.1C31.5 25 20 31.5 20 31.5Z" />
             </svg>
           </span>
-          <strong>Sex</strong>
+          <strong>Intimacy</strong>
         </button>
       </section>
 
       <section className="daily-insights-section" aria-labelledby="daily-insights-title">
         <div className="section-heading daily-heading">
           <h2 id="daily-insights-title">
-            My daily insights
+            For{' '}
             <span className="daily-heading-when">
-              {' · '}
-              {selectedDate === today ? 'Today' : compactDate(selectedDate)}
+              {selectedDate === today ? 'today' : compactDate(selectedDate)}
             </span>
           </h2>
         </div>

@@ -40,10 +40,10 @@ describe('daily logger taxonomy', () => {
     expect(SYMPTOM_SEVERITIES).toHaveLength(3)
     expect(SYMPTOM_IMPAIRMENTS.map((item) => item.id)).toContain('limited-routine')
     expect(PREGNANCY_TEST_RESULTS.map((item) => item.id)).toEqual([
-      'not-taken',
       'positive',
-      'negative',
       'faint',
+      'negative',
+      'not-taken',
     ])
     expect(DIGESTION_EVENTS.length).toBeGreaterThanOrEqual(8)
     expect(ACTIVITY_EVENTS.length).toBeGreaterThanOrEqual(10)

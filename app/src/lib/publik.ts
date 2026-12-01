@@ -8,14 +8,13 @@
  *     plan choice) lives in Lunara's settings table and never goes into a
  *     backup (db/transfer.ts). A browser build keeps the key in localStorage;
  *   - requests go through providerFetch (native HTTP on iOS and Android);
- *   - Sign in with publik opens claim_url with in_app=1 (publik's bare in-app page) in the
- *     in-app sheet (SFSafariViewController on iOS, a Custom Tab on Android). While the app
- *     is in the foreground it checks GET /wallet every 3 seconds; when the app
- *     comes back from the background, or the sheet closes, it checks at once.
- *     iOS: the web view's timers stop while the sheet covers it, so the native shell
- *     (LunaraNativePlugin.swift, publikSheetOpen) checks GET /wallet itself every 3 s
- *     on a fixed grid for 10 minutes, each check with an 8 s limit, and closes the sheet
- *     when publik says the work is done;
+ *   - Sign in with publik runs INSIDE the app: publik's page /embed/claim/<CODE> (embed_url,
+ *     else claim_url with /claim/ made /embed/claim/) in a sandboxed frame over Lunara's own
+ *     web view (components/PublikSignInFrame.tsx, lib/embeddedSignIn.ts). No browser and no
+ *     system browser sheet opens. The page signs the person in (a code by email, or the
+ *     password), links this phone, shows no plan and no price for a phone, and ends on
+ *     /embed/done, which tells the frame's host {source:"publik", type:"done"}. The host
+ *     closes the frame, and the gate reads GET /wallet again ("claimed");
  *   - offline, a phone that signed in before goes straight in. Lunara is
  *     local-first: only the first sign-in needs the network.
  *
@@ -23,9 +22,9 @@
  * (components/PublikGate.tsx does this). It
  *   1. loads or provisions this phone's publik key (POST /api/v1/installs);
  *   2. shows Sign in with publik until GET /api/v1/wallet says "claimed" (no other way past it);
- *   3. when USES_AI and the person is a known adult: asks once how the app pays for AI and
- *      stores the answer (setChoice() changes it). With no birth year yet (a first start),
- *      the plan screen waits: onboarding asks the age, then the gate runs again;
+ *   3. shows no plan screen and no purchase screen: Lunara AI picks its provider itself
+ *      (activeAiProvider), and publik AI use only where the App Store storefront allows it
+ *      (lib/storefront.ts publikCreditAllowed: the US storefront in the iOS app);
  *   4. starts usage counting: app_opened now, active_session every 30 minutes (POST /api/v1/telemetry).
  *      An event carries the slug, the version, the phone type and a random ID. Never a log,
  *      a cycle date or any other health data.
@@ -41,7 +40,8 @@
  * computer (127.0.0.1, localhost, or 10.0.2.2 from the Android emulator), and
  * PUBLIK_SELF_TEST prints the self-test line. PUBLIK_TEST_SIGN_IN presses "Sign in with
  * publik" once by itself and prints "publik sign-in test: passed" when the gate lets the
- * person in (the CI test that proves the sheet closes by itself). A release build has none.
+ * person in (the CI test .github/scripts/ios-embed-test.sh proves that the sign-in runs in the
+ * frame inside the app and that the frame closes by itself). A release build has none.
  * Nothing else changes the gate.
  *
  * The stateful half of publik API for Lunara AI is here too: provisionPublik
@@ -49,7 +49,6 @@
  * balance line) and disconnectPublik (POST /installs/revoke).
  */
 import { App as NativeApp } from '@capacitor/app'
-import { Browser } from '@capacitor/browser'
 import { getSetting, removeSetting, setSetting, SK } from '../db/schema'
 import { getLunaraNativeBridge } from '../native/bridge'
 import { isNative, nativePlatform } from '../native/runtime'
@@ -64,7 +63,7 @@ import { APP_NAME } from './appName'
 import { testHooksOn } from './buildFlags'
 import { forgetChatAgreement } from './healthConsent'
 import { providerFetch } from './providerFetch'
-import { loadStorefront, NO_LINK_PLAN_TEXT, purchaseLinksAllowed } from './storefront'
+import { loadStorefront, publikCreditAllowed, purchaseLinksAllowed } from './storefront'
 import {
   aiProvidersFrom,
   DEFAULT_PUBLIK_ENDPOINT,
@@ -91,13 +90,13 @@ type FetchLike = typeof fetch
 
 export const APP_SLUG = "lunara"
 /** Mirrors app/package.json `version` and PUBLIK_BUILD.appVersion; publikBuild.test.ts pins all three equal. */
-export const APP_VERSION = "0.2.7"
+export const APP_VERSION = "0.2.8"
 /** Lunara AI (adults only) calls a model, so the gate asks how to pay for it. */
 export const USES_AI = true
 const PUBLIK_ORIGIN = 'https://publikhq.com'
-const POLL_MS = 3_000, POLL_LIMIT_MS = 10 * 60_000
-/** One wallet check of the sign-in or plan wait: its own limit, shorter than the gate's first read. */
-const POLL_CHECK_TIMEOUT_MS = 8_000
+/** After the frame said "done": GET /wallet up to this many more times, this far apart, until it says "claimed". */
+const DONE_CHECKS = 3
+const DONE_CHECK_MS = 1_000
 /** A storage read that fails (an iOS web view that was paused aborts IndexedDB work): tries before a screen shows. */
 const STORAGE_TRIES = 3
 const STORAGE_RETRY_MS = 400
@@ -116,28 +115,27 @@ const TELEMETRY_EVERY_MS = 1_800 * 1000
 export type Choice = 'publik' | 'own_key'
 export interface PublikCredential { key: string; base_url: string; install_id: string; claim_url: string | null; choice: Choice | null }
 export interface Wallet {
-  claim_state: 'anonymous' | 'claimed'; claim_url: string | null; account: { handle: string | null } | null
+  claim_state: 'anonymous' | 'claimed'; claim_url: string | null
+  /** publik's sign-in page for a frame inside the app (/embed/claim/<CODE>), or null. */
+  embed_url: string | null
+  account: { handle: string | null } | null
   plan: { kind: 'none' | 'plan' | 'pack'; label: string | null }; balance_micros: number; top_up_url: string; linked_at: string | null
 }
 /** 'not_now' exists only on signInOnDemand() screens (PUBLIK_GATE_MODE=optional). */
-export type GateAction = 'sign_in' | 'retry' | 'get_plan' | 'check_plan' | 'connect' | 'own_key' | 'not_now'
-export interface GateScreen { id: 'sign_in' | 'unreachable' | 'choose'; title: string; body: string; note: string | null; buttons: { action: GateAction; label: string }[] }
-/** What the in-app sheet waits for: the sign-in ("claimed") or a plan or pack ("plan"). */
-export type SheetWaitFor = 'claimed' | 'plan'
-/** The wallet check that runs while the sheet is open (iOS: in the native shell). The key is never logged. */
-export interface SheetWatch { walletUrl: string; key: string; until: SheetWaitFor }
+export type GateAction = 'sign_in' | 'retry' | 'not_now'
+export interface GateScreen { id: 'sign_in' | 'unreachable'; title: string; body: string; note: string | null; buttons: { action: GateAction; label: string }[] }
 /**
  * show(): draw the screen and resolve with the button pressed. When `signal` aborts, stop waiting for a press (the promise may stay pending).
- * openUrl(): open publik's page in the in-app sheet; with `watch`, the sheet closes by itself when publik says the work is done (openPublikSheet).
+ * signIn(): show `embedUrl` (publik's /embed/claim/<CODE>) in a frame INSIDE the app (components/PublikSignInFrame.tsx).
+ *   Resolve "done" when the page says it is done ({source:"publik", type:"done"}, sent by /embed/done), and
+ *   "closed" when the person closes the frame. It never opens a browser or a system browser sheet.
  */
-export interface GateUI { show(screen: GateScreen, signal: AbortSignal): Promise<GateAction>; openUrl(url: string, watch?: SheetWatch): unknown }
+export interface GateUI { show(screen: GateScreen, signal: AbortSignal): Promise<GateAction>; signIn(embedUrl: string): Promise<'done' | 'closed'> }
 export interface GateResult {
   key: string
   wallet: Wallet
-  /** null when the plan screen was not shown (no stored answer, a known minor, or a browser build). */
+  /** The AI choice kept on this phone ("publik" or "own_key"), or null. The gate asks no plan question. */
   choice: Choice | null
-  /** True when the person answered the plan screen during this start. */
-  chosenNow: boolean
   /** True when publik did not answer and the phone opened on its earlier sign-in. */
   offline: boolean
 }
@@ -176,11 +174,8 @@ interface PublikNativeLaunch {
   publikSelfTestDone(options: { line: string }): Promise<void>
   /** Test builds only: print one line for the CI log; the app goes on. */
   publikTestLine(options: { line: string }): Promise<void>
-  /** iOS: the in-app sheet, owned by the native shell, with its own wallet check (see the top of this file). */
-  publikSheetOpen(options: { url: string } & Partial<SheetWatch>): Promise<void>
-  publikSheetClose(): Promise<void>
-  publikWatchStop(): Promise<void>
-  addListener(event: 'publikSheet', callback: (event: { state: 'done' | 'closed' | 'timeout' }) => void): Promise<{ remove(): Promise<void> }>
+  /** iOS: open the one purchase link in Safari, outside the app (US App Store storefront only; openPurchaseLink). */
+  publikOpenExternal(options: { url: string }): Promise<void>
 }
 const nativeLaunch = getLunaraNativeBridge<PublikNativeLaunch>()
 
@@ -255,6 +250,34 @@ function trustedUrl(value: unknown): string | null {
   if (url || !launch.baseUrl || typeof value !== 'string') return url
   try {
     return new URL(value).origin === new URL(launch.baseUrl).origin ? value : null
+  } catch {
+    return null
+  }
+}
+
+/** publik's sign-in page for a frame inside the app: <origin>/embed/claim/<CODE> on this publik (or the test origin), nothing else. */
+export function isEmbedClaimUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || /[\s\\]/.test(value)) return false
+  try {
+    const url = new URL(value)
+    return url.origin === new URL(origin()).origin && url.pathname.startsWith('/embed/claim/') && url.pathname.length > '/embed/claim/'.length
+  } catch {
+    return false
+  }
+}
+
+/** embed_url from publik; else claim_url with /claim/ made /embed/claim/. Null when that is not publik's sign-in page. */
+export function embedUrlFor(embed: string | null | undefined, claim: string | null | undefined): string | null {
+  if (isEmbedClaimUrl(embed)) return embed
+  if (typeof claim !== 'string') return null
+  try {
+    const url = new URL(claim)
+    if (!url.pathname.startsWith('/claim/')) return null
+    url.pathname = `/embed${url.pathname}`
+    url.search = '' // the frame needs only the code; never in_app or any other value
+    url.hash = ''
+    const derived = url.toString()
+    return isEmbedClaimUrl(derived) ? derived : null
   } catch {
     return null
   }
@@ -404,23 +427,6 @@ async function forgetInstall(): Promise<void> {
 }
 
 /**
- * Lunara keeps its AI provider in SK.aiProvider. "Use my publik plan" on the
- * plan screen selects publik API. "Use my own AI key" changes nothing here:
- * Lunara AI opens on the key entry (components/PublikGate.tsx), and the
- * provider changes only when the person saves a key (blind test round 2, M2).
- * Own keys in the vault are never touched.
- */
-export async function applyChoiceToAi(choice: Choice): Promise<void> {
-  if (choice !== 'publik') return
-  const current = await getSetting(SK.aiProvider)
-  await Promise.all([
-    setSetting(SK.aiProvider, 'publik'),
-    current === 'publik' ? Promise.resolve() : removeSetting(SK.aiModel),
-    setSetting(SK.aiBaseUrl, ''),
-  ])
-}
-
-/**
  * The key Lunara AI uses: the stored choice decides. The install key after
  * "Connect your plan" (on a build that offers publik API), else the person's
  * own key exactly as before.
@@ -434,8 +440,9 @@ export async function resolveProvider(userKey?: { baseURL: string; apiKey: strin
 /**
  * The AI choice that Lunara AI uses now: one rule for the AI screen and the
  * Settings row (blind test round 2, L1: the row said "add Anthropic key" while
- * publik API was in use). A saved provider wins; with none saved, the plan-screen
- * answer decides, and a build that offers publik API preselects it.
+ * publik API was in use). A saved provider wins; with none saved, an answer kept from
+ * an earlier version decides, and a build that offers publik API here preselects it.
+ * publik API only where publikAvailable() says so (the storefront rule included).
  */
 export async function activeAiProvider(): Promise<'publik' | 'anthropic' | 'openai'> {
   const [saved, available] = await Promise.all([getSetting(SK.aiProvider), publikAvailable()])
@@ -449,16 +456,31 @@ export async function activeAiProvider(): Promise<'publik' | 'anthropic' | 'open
 
 /**
  * Whether Lunara AI can run on publik API here: a minted app token, a native
- * shell whose vault persists, and an adult profile (AI is hidden under 18
- * everywhere). The sign-in gate itself runs on every build.
+ * shell whose vault persists, an adult profile (AI is hidden under 18
+ * everywhere), and a storefront where the App Store allows publik AI use
+ * bought outside the app (lib/storefront.ts publikCreditAllowed: in the iOS
+ * app the US storefront only). The sign-in gate itself runs on every build.
  */
 export async function publikAvailable(options: { assumeAdult?: boolean } = {}): Promise<boolean> {
   if (!publikBuildAvailable() || !isNative) return false
   if (nativePlatform !== 'ios' && nativePlatform !== 'android') return false
+  await loadStorefront()
+  if (!publikCreditAllowed()) return false
   const [status, birthYear] = await Promise.all([secureVaultStatus(), getSetting(SK.birthYear)])
   if (!status.available || status.persistence === 'memory') return false
   // Onboarding checks the typed year itself before SK.birthYear is saved.
   return options.assumeAdult === true || isAdultBirthYear(birthYear)
+}
+
+/**
+ * True in the iOS app on a storefront where Lunara AI may not use publik AI use bought outside
+ * the app (lib/storefront.ts publikCreditAllowed). Lunara AI then shows AI_NOT_AVAILABLE and
+ * the own-key choices only: no plan words, no purchase link, no place to buy.
+ */
+export async function publikAiBlockedByStorefront(): Promise<boolean> {
+  if (!publikBuildAvailable() || !isNative || nativePlatform !== 'ios') return false
+  await loadStorefront()
+  return !publikCreditAllowed()
 }
 
 /** True when this phone holds a pk_ key. Never reveals the key to the caller. */
@@ -679,6 +701,7 @@ export async function readWallet(key: string, timeoutMs = WALLET_TIMEOUT_MS): Pr
   const wallet: Wallet = {
     claim_state: b.claim_state === 'claimed' ? 'claimed' : 'anonymous',
     claim_url: trustedUrl(b.claim_url),
+    embed_url: isEmbedClaimUrl(b.embed_url) ? b.embed_url : null,
     account: b.account && typeof b.account === 'object' ? { handle: typeof b.account.handle === 'string' ? b.account.handle : null } : null,
     plan: { kind: plan?.kind === 'plan' || plan?.kind === 'pack' ? plan.kind : 'none', label: typeof plan?.label === 'string' ? plan.label : null },
     balance_micros: typeof b.balance_micros === 'number' ? b.balance_micros : 0,
@@ -893,169 +916,49 @@ export function disconnectPublik(fetchImpl: FetchLike = providerFetch, options: 
 
 // ---------- the gate ----------
 
+/** The sign-in words: the sign-in runs in a frame inside the app (the same words as the publik phone module). */
+export const SIGN_IN_BODY = 'This app uses your publik account. Tap Sign in with publik and sign in here. No browser opens.'
+
 /** The words of the gate. The same in every publik module. */
-export function gateScreen(id: GateScreen['id'], w: Wallet | null, note: string | null = null, message?: string): GateScreen {
+export function gateScreen(id: GateScreen['id'], _w: Wallet | null, note: string | null = null, message?: string): GateScreen {
   // A server message never shows an amount of money (lib/publikApi.ts withoutMoney).
   if (id === 'unreachable') return { id, title: 'Sign in with publik', body: withoutMoney(message) ?? 'publik is not reachable. Check your connection.', note, buttons: [{ action: 'retry', label: 'Retry' }] }
-  if (id === 'sign_in') return { id, title: 'Sign in with publik', note, buttons: [{ action: 'sign_in', label: 'Sign in with publik' }],
-    body: 'Lunara uses your publik account. Tap Sign in with publik, then sign in on the publik page. Lunara continues when you are signed in.' }
-  // No handle and no balance: the plan screen can show before the PIN lock.
-  if (!w || (w.plan.kind === 'none' && w.balance_micros === 0)) {
-    // US App Store storefront: "Get a plan" opens publik. Any other or unknown storefront: no link, no button,
-    // no price (lib/storefront.ts); "Check for my plan" reads the account again after a plan is bought elsewhere.
-    // Each label says what the button does. "Not now" keeps the sign-in; Lunara AI asks again later.
-    if (!purchaseLinksAllowed()) return { id, title: 'Choose how to pay for AI', note,
-      body: `You are signed in to publik. Lunara AI needs a publik plan or your own AI key. ${NO_LINK_PLAN_TEXT} Then tap Check for my plan.`,
-      buttons: [{ action: 'check_plan', label: 'Check for my plan' }, { action: 'own_key', label: 'Use my own AI key' }, { action: 'not_now', label: 'Not now' }] }
-    return { id, title: 'Choose how to pay for AI', note,
-      body: 'You are signed in to publik. Lunara AI needs a publik plan or your own AI key.',
-      buttons: [{ action: 'get_plan', label: 'Get a plan' }, { action: 'own_key', label: 'Use my own AI key' }, { action: 'not_now', label: 'Not now' }] }
-  }
-  const what = w.plan.kind === 'plan' ? 'You have a publik plan.' : 'You have publik credit.'
-  return { id, title: 'Connect your plan', note, body: `You are signed in to publik. ${what} Use it for Lunara AI, or use your own AI key.`,
-    buttons: [{ action: 'connect', label: 'Use my publik plan' }, { action: 'own_key', label: 'Use my own AI key' }, { action: 'not_now', label: 'Not now' }] }
+  return { id, title: 'Sign in with publik', note, buttons: [{ action: 'sign_in', label: 'Sign in with publik' }], body: SIGN_IN_BODY }
 }
 
-// The app is in the foreground: only then does the gate call publik. Coming back wakes the wait at once.
-let foreground = true
 let watching = false
-const wakers = new Set<() => void>()
-
-function wake(): void {
-  for (const waker of [...wakers]) waker()
-}
-
-/** Waits `ms`, or less: until the app comes back to the foreground, the browser closes, or `signal` aborts. */
-function nap(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise<void>((resolve) => {
-    const done = () => {
-      clearTimeout(timer)
-      wakers.delete(done)
-      signal.removeEventListener('abort', done)
-      resolve()
-    }
-    const timer = setTimeout(done, ms)
-    wakers.add(done)
-    signal.addEventListener('abort', done, { once: true })
-  })
-}
-
-function setForeground(active: boolean): void {
-  foreground = active
-  if (!active) return
-  wake()
-  resumeTelemetry()
-}
 
 function watchForeground(): void {
   if (watching) return
   watching = true
   if (isNative) {
-    NativeApp.addListener('appStateChange', ({ isActive }) => setForeground(isActive)).catch(() => undefined)
-    // iOS: Done in SFSafariViewController. Android: the Custom Tab closed.
-    Browser.addListener('browserFinished', () => wake()).catch(() => undefined)
-    watchSheetEvents()
+    NativeApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) resumeTelemetry()
+    }).catch(() => undefined)
   } else if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => setForeground(document.visibilityState === 'visible'))
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') resumeTelemetry()
+    })
   }
 }
 
-/** iOS shows the sign-in page in the app (SFSafariViewController): close it once publik says the work is done. */
-function closeBrowser(): void {
-  if (!isNative || nativePlatform !== 'ios') return
-  void Promise.resolve()
-    .then(() => nativeLaunch.publikSheetClose())
-    .catch(() => undefined)
-  Browser.close().catch(() => undefined)
-}
-
-/** The wallet check for the in-app sheet: GET /wallet on this publik with this key. */
-function sheetWatch(key: string, until: SheetWaitFor): SheetWatch {
-  return { walletUrl: `${origin()}/api/v1/wallet`, key, until }
-}
-
-/**
- * Opens publik's page in the in-app sheet. iOS: the native shell shows it and, with `watch`,
- * checks GET /wallet itself every 3 s (8 s limit per check, 10 minutes at most) and closes the
- * sheet when publik says the work is done, because the web view's timers stop while the sheet
- * covers it. Android: a Custom Tab (the gate checks at once when the app comes back). A browser
- * build: a new tab.
- */
-export function openPublikSheet(url: string, watch?: SheetWatch): void {
-  if (isNative && nativePlatform === 'ios') {
-    void Promise.resolve()
-      .then(() => nativeLaunch.publikSheetOpen({ url, ...(watch ?? {}) }))
-      .catch(() => Browser.open({ url }).catch(() => undefined))
-    return
-  }
-  if (isNative) {
-    void Browser.open({ url }).catch(() => undefined)
-    return
-  }
-  globalThis.open?.(url, '_blank', 'noopener,noreferrer')
-}
-
-/** iOS: the native sheet tells the gate when it closed (by itself or by hand), so the gate checks at once. */
-let sheetEvents: Promise<unknown> | null = null
-function watchSheetEvents(): void {
-  if (sheetEvents || !isNative || nativePlatform !== 'ios') return
-  sheetEvents = Promise.resolve()
-    .then(() => nativeLaunch.addListener('publikSheet', () => wake()))
-    .catch(() => undefined)
-}
-
-/** True when the wallet shows what the wait is for. */
-function walletDone(w: Wallet, until: SheetWaitFor): boolean {
-  return until === 'claimed' ? w.claim_state === 'claimed' : w.plan.kind !== 'none' || w.balance_micros > 0
-}
-
-/**
- * Show a screen; with `until`, also check GET /wallet every 3 s on a fixed grid in the foreground (8 s limit per
- * check), for at most 10 minutes of waiting. "done": the check saw it; "timeout": it did not. Coming back to the
- * foreground, and the sheet closing (by itself or by hand), check at once.
- */
-async function ask(ui: GateUI, screen: GateScreen, key?: string, until?: SheetWaitFor): Promise<GateAction | 'done' | 'timeout'> {
+/** Show a screen and wait for a button. The gate checks no wallet while a screen or the sign-in frame is open. */
+async function ask(ui: GateUI, screen: GateScreen): Promise<GateAction> {
   const stop = new AbortController()
-  const poll = async (): Promise<'done' | 'timeout'> => {
-    const start = Date.now()
-    const end = start + POLL_LIMIT_MS
-    let tick = 0
-    while (!stop.signal.aborted) {
-      // The next point of the 3-second grid (a slow check skips the points it covered).
-      tick = Math.max(tick + 1, Math.ceil((Date.now() - start) / POLL_MS))
-      await nap(Math.max(0, start + tick * POLL_MS - Date.now()), stop.signal)
-      if (stop.signal.aborted) break
-      if (!foreground) continue // nothing is sent in the background; coming back wakes the nap
-      const w = await readWallet(key!, POLL_CHECK_TIMEOUT_MS).then((r) => r.wallet, () => null)
-      if (w && walletDone(w, until!)) return 'done'
-      if (Date.now() >= end) return 'timeout' // only after one more check in the foreground
-    }
-    return 'timeout'
-  }
   try {
-    return await Promise.race([ui.show(screen, stop.signal), ...(until ? [poll()] : [])])
+    return await ui.show(screen, stop.signal)
   } finally {
     stop.abort()
   }
 }
 
-/**
- * The plan screen is for a known adult only: a birth year of 18 or more. A
- * known minor never sees it (Lunara hides AI under 18), and neither does a
- * person whose age is not known yet (onboarding asks it first).
- */
-async function knownAdult(): Promise<boolean> {
-  const birthYear = await getSetting(SK.birthYear)
-  return Boolean(birthYear) && isAdultBirthYear(birthYear)
-}
-
-/** True where the gate itself asks how to pay for AI: a phone build. Onboarding skips its own AI step there. */
-export function gateAsksPlanHere(): boolean {
+/** True where the AI setup is part of Lunara AI, not of onboarding: a phone build. Onboarding skips its own AI step there. */
+export function onboardingSkipsAiStep(): boolean {
   return USES_AI && isNative
 }
 
 function offlineWallet(): Wallet {
-  return { claim_state: 'claimed', claim_url: null, account: null, plan: { kind: 'none', label: null }, balance_micros: 0, top_up_url: `${origin()}/wallet`, linked_at: null }
+  return { claim_state: 'claimed', claim_url: null, embed_url: null, account: null, plan: { kind: 'none', label: null }, balance_micros: 0, top_up_url: `${origin()}/wallet`, linked_at: null }
 }
 
 /** PUBLIK_SELF_TEST: print the self-test line and end the app. Resolves never when it runs. */
@@ -1068,7 +971,7 @@ async function selfTestIfAsked(): Promise<void> {
   return new Promise<void>(() => {})
 }
 
-/** The gate (see the top of the file). Resolves once the person is signed in; `choice` is null when the plan screen does not apply. */
+/** The gate (see the top of the file). Resolves once the person is signed in. */
 export async function ensureSignedIn(ui: GateUI): Promise<GateResult> {
   return (await gateLoop(ui, false)) as GateResult
 }
@@ -1076,8 +979,7 @@ export async function ensureSignedIn(ui: GateUI): Promise<GateResult> {
 /**
  * PUBLIK_GATE_MODE=optional: the same gate, asked when the person opens Lunara
  * AI or the publik row in Settings. Every screen has "Not now", which resolves
- * null (nothing more is sent). On the plan screen "Not now" keeps the sign-in
- * and resolves with `choice: null`.
+ * null (nothing more is sent).
  */
 export function signInOnDemand(ui: GateUI): Promise<GateResult | null> {
   return gateLoop(ui, true)
@@ -1096,41 +998,56 @@ export async function signedInHere(): Promise<boolean> {
   return state === 'claimed' && Boolean(key?.startsWith('pk_'))
 }
 
-/** Optional mode: true when opening Lunara AI must first show the gate (not signed in, or a known adult with no plan answer). */
+/** Optional mode: true when opening Lunara AI must first show the gate (this phone is not signed in). */
 export async function needsSignInOnDemand(): Promise<boolean> {
-  if (!(await signedInHere())) return true
-  if (!gateAsksPlanHere() || !(await knownAdult())) return false
-  return !(await readCredential())?.choice
+  return !(await signedInHere())
 }
 
-// ---------- the pages the in-app sheet opens ----------
+// ---------- the pages Lunara opens ----------
 //
-// On iOS and Android the in-app sheet (@capacitor/browser) opens only publik's bare
-// "in-app" pages: no site navigation, no footer, no prices and no plan links.
-//   sign-in:          claim_url + in_app=1 (publik redirects to /in-app/claim/<CODE>)
+// Sign in with publik: publik's /embed/claim/<CODE> in a frame inside the app (above). Never a browser.
+// The other publik pages are publik's bare "in-app" pages (no site navigation, no prices, no plan
+// links), opened with @capacitor/browser (SFSafariViewController on iOS) from Settings and from
+// "Report this answer":
 //   account deletion: /in-app/delete-account
 //   privacy policy:   /in-app/privacy
 //   help and support: /in-app/support?app=lunara (a reported AI answer adds topic and reason)
-// The US-storefront "Get a plan" and top-up links (lib/storefront.ts) stay on the normal site.
+// The one purchase link (openPurchaseLink): the US App Store storefront only, in Safari, outside the app.
 // The test hook (PUBLIK_API_BASE_URL) moves all of them to its origin.
 
-/** The note when publik gave no claim_url: the app opens no other page instead. */
+/** The note when publik gave no sign-in link: the app opens no other page instead. */
 export const NO_SIGN_IN_LINK = 'publik sent no sign-in link. Try again.'
-/** The note while the sign-in page is open. */
-export const SIGN_IN_WAITING = 'Waiting for you to sign in on the publik page.'
 
-/** The sign-in page for the in-app sheet: claim_url with in_app=1. Every other query value stays as it is. */
-export function inAppClaimUrl(claimUrl: string): string {
+/**
+ * The page the one purchase link opens: publik's own page from the 402 or 429 (top_up_url).
+ * A sign-in page or a page made for a frame (/claim/, /in-app/, /embed/) becomes publik's /wallet
+ * page: the sign-in never runs in a browser. Null for any other host.
+ */
+export function purchaseLinkTarget(url: string | null | undefined): string | null {
+  const link = trustedUrl(url)
+  if (!link) return null
   try {
-    const url = new URL(claimUrl)
-    if (url.searchParams.has('in_app')) {
-      url.searchParams.set('in_app', '1')
-      return url.toString()
-    }
-    url.search = url.search ? `${url.search}&in_app=1` : '?in_app=1'
-    return url.toString()
+    if (/^\/(claim|in-app|embed)\//.test(new URL(link).pathname)) return `${origin()}/wallet`
+    return link
   } catch {
-    return claimUrl
+    return null
+  }
+}
+
+/**
+ * The one purchase link of the app (lib/storefront.ts): only on the US App Store storefront of the
+ * iOS app, only publik's own page (purchaseLinkTarget), and only in Safari, outside the app.
+ * Resolves false (and opens nothing) everywhere else.
+ */
+export async function openPurchaseLink(url: string | null | undefined): Promise<boolean> {
+  await loadStorefront()
+  const link = purchaseLinkTarget(url)
+  if (!link || !purchaseLinksAllowed() || !isNative || nativePlatform !== 'ios') return false
+  try {
+    await nativeLaunch.publikOpenExternal({ url: link })
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -1218,20 +1135,11 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-/** One storage step, tried again after a storage hiccup (each try is its own short IndexedDB transaction). */
-async function retryStorage<T>(step: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await step()
-    } catch (error) {
-      if (!storageHiccup(error) || attempt >= STORAGE_TRIES) throw error
-      await pause(STORAGE_RETRY_MS)
-    }
-  }
-}
-
-/** PUBLIK_TEST_SIGN_IN (test builds only): one line in the CI log when the gate lets the person in. */
-function testLine(line: string): void {
+/**
+ * PUBLIK_TEST_SIGN_IN (test builds only): one line in the CI log. Never a key. The sign-in frame
+ * (components/PublikSignInFrame.tsx) prints when it opens and when publik says it is done.
+ */
+export function testLine(line: string): void {
   if (!launch.testSignIn) return
   console.log(line)
   if (isNative) void Promise.resolve().then(() => nativeLaunch.publikTestLine({ line })).catch(() => undefined)
@@ -1239,19 +1147,19 @@ function testLine(line: string): void {
 
 async function gateLoop(ui: GateUI, notNow: boolean): Promise<GateResult | null> {
   await selfTestIfAsked().catch(() => undefined)
-  // The plan screen needs the storefront before it shows (purchase links: US storefront only).
+  // Lunara AI reads the storefront (lib/storefront.ts); read it once here, at start.
   await loadStorefront()
   watchForeground()
   // "Not now" on every screen of an on-demand sign-in (optional mode); never on the wall.
   const offer = (screen: GateScreen): GateScreen => (notNow ? { ...screen, buttons: [...screen.buttons, { action: 'not_now', label: 'Not now' }] } : screen)
-  let signNote: string | null = null, signPoll = true, planNote: string | null = null, planPoll = false, chosenNow = false
+  let signNote: string | null = null
   let revokedInARow = 0
   let storageFailures = 0
+  // After the frame said "done": GET /wallet again a few times before the sign-in screen shows again.
+  let doneChecks = 0
   // PUBLIK_TEST_SIGN_IN (test builds only): the first "Sign in with publik" is pressed by itself.
   let autoSignIn = launch.testSignIn
   const done = (result: GateResult): GateResult => {
-    // iOS: the sheet's own wallet check has nothing more to wait for.
-    if (isNative && nativePlatform === 'ios') void Promise.resolve().then(() => nativeLaunch.publikWatchStop()).catch(() => undefined)
     testLine(`publik sign-in test: passed ${APP_SLUG} ${APP_VERSION}`)
     return result
   }
@@ -1271,7 +1179,7 @@ async function gateLoop(ui: GateUI, notNow: boolean): Promise<GateResult | null>
         // Offline after the first sign-in: Lunara opens on this phone's last answer from publik.
         if (offline && c && signedInBefore) {
           startTelemetry()
-          return done({ key: c.key, wallet: offlineWallet(), choice: c.choice, chosenNow: false, offline: true })
+          return done({ key: c.key, wallet: offlineWallet(), choice: c.choice, offline: true })
         }
         if (storageHiccup(e) && ++storageFailures < STORAGE_TRIES) {
           await pause(STORAGE_RETRY_MS)
@@ -1294,52 +1202,43 @@ async function gateLoop(ui: GateUI, notNow: boolean): Promise<GateResult | null>
         // publik is up but failing (5xx, 429): a phone that signed in before still opens.
         if ((r.status >= 500 || r.status === 429) && signedInBefore) {
           startTelemetry()
-          return done({ key: c.key, wallet: offlineWallet(), choice: c.choice, chosenNow: false, offline: true })
+          return done({ key: c.key, wallet: offlineWallet(), choice: c.choice, offline: true })
         }
         if ((await ask(ui, offer(gateScreen('unreachable', null, null, r.message ?? undefined)))) === 'not_now') return null
         continue
       }
       if (w.claim_state !== 'claimed') {
-        const a = autoSignIn ? 'sign_in' : await ask(ui, offer(gateScreen('sign_in', w, signNote)), c.key, signPoll ? 'claimed' : undefined)
+        // The frame said "done" a moment ago: publik may still be writing the claim. Read again before the screen.
+        if (doneChecks > 0) {
+          doneChecks--
+          await pause(DONE_CHECK_MS)
+          continue
+        }
+        const a = autoSignIn ? 'sign_in' : await ask(ui, offer(gateScreen('sign_in', w, signNote)))
         autoSignIn = false
         if (a === 'not_now') return null
         if (a === 'sign_in') {
-          // Only publik's sign-in link, never another publik page: without one, say so and wait for another try.
-          // The sheet closes by itself when publik says "claimed" (iOS: the native shell checks while it is open).
-          const link = w.claim_url ?? c.claim_url
-          if (link) { ui.openUrl(inAppClaimUrl(link), sheetWatch(c.key, 'claimed')); signNote = SIGN_IN_WAITING; signPoll = true }
-          else { signNote = NO_SIGN_IN_LINK; signPoll = false }
+          // Only publik's own sign-in page for a frame, never another page and never a browser.
+          const embed = embedUrlFor(w.embed_url, w.claim_url ?? c.claim_url)
+          if (!embed) {
+            signNote = NO_SIGN_IN_LINK
+            continue
+          }
+          signNote = null
+          let result: 'done' | 'closed' = 'closed'
+          try {
+            result = await ui.signIn(embed)
+          } catch {
+            result = 'closed'
+          }
+          // "done" or "closed": read GET /wallet again. Without a sign-in, the screen shows again.
+          if (result === 'done') doneChecks = DONE_CHECKS
         }
-        if (a === 'timeout') { signNote = 'No sign-in after 10 minutes. Tap Sign in with publik to try again.'; signPoll = false }
-        if (a === 'done') closeBrowser()
         continue
       }
-      // The plan screen: Lunara AI runs on a phone, for a known adult; a browser build, a known minor and an unknown age skip it.
-      const asksAi = gateAsksPlanHere() && (await knownAdult())
-      let choice: Choice | null = asksAi ? c.choice : null
-      if (asksAi && !choice) {
-        if (w.plan.kind !== 'none' || w.balance_micros > 0) { planNote = null; planPoll = false } // the plan is there: Connect your plan
-        // The plan screen always has "Not now" (gateScreen): it is a choice, not the sign-in wall.
-        const a = await ask(ui, gateScreen('choose', w, planNote), c.key, planPoll ? 'plan' : undefined)
-        planNote = null; planPoll = false
-        if (a === 'not_now') {
-          // Signed in, no answer yet: Lunara asks again the next time.
-          startTelemetry()
-          return done({ key: c.key, wallet: w, choice: null, chosenNow: false, offline: false })
-        }
-        if (a === 'get_plan') { ui.openUrl(w.top_up_url, sheetWatch(c.key, 'plan')); planNote = 'Waiting for your plan. Finish on the publik page.'; planPoll = true }
-        // No purchase link here: read the account again. With a plan, the next screen is Connect your plan.
-        if (a === 'check_plan') planNote = `No plan on your publik account yet. ${NO_LINK_PLAN_TEXT}`
-        if (a === 'timeout') planNote = 'No plan after 10 minutes. Tap Get a plan to try again.'
-        if (a === 'done') closeBrowser()
-        if (a !== 'connect' && a !== 'own_key') continue // "done": the plan is there; the next screen is Connect your plan
-        choice = a === 'connect' ? 'publik' : 'own_key'
-        const chosen = choice
-        await retryStorage(() => setChoice(chosen))
-        chosenNow = true
-      }
+      doneChecks = 0
       startTelemetry()
-      return done({ key: c.key, wallet: w, choice, chosenNow, offline: false })
+      return done({ key: c.key, wallet: w, choice: c.choice, offline: false })
     } catch (e) {
       if (storageHiccup(e) && ++storageFailures < STORAGE_TRIES) {
         await pause(STORAGE_RETRY_MS)
@@ -1454,6 +1353,4 @@ export function _resetPublikForTests(): void {
   signOutListeners.clear()
   launch = launchFrom({})
   launchLoaded = null
-  foreground = true
-  wakers.clear()
 }

@@ -44,6 +44,7 @@ import {
   type HealthKind,
 } from '../lib/healthConsent'
 import {
+  AI_NOT_AVAILABLE,
   DEFAULT_PUBLIK_MODEL,
   disconnectPublik,
   cachedAiProviders,
@@ -55,13 +56,13 @@ import {
   publikDataPath,
   PUBLIK_MODELS,
   PUBLIK_PLAN_SENTENCE,
-  notLinkedText,
+  openPurchaseLink,
   planLimitText,
   planUseFrom,
+  publikAiBlockedByStorefront,
   publikAvailable,
   publikEndpoint,
   publikErrorLinkLabel,
-  publikLinkButtonLabel,
   publikLocalState,
   publikStatusLine,
   publikSupportUrl,
@@ -83,7 +84,6 @@ import {
   secureVaultStatus,
   setSecureSecret,
 } from '../native/secureVault'
-import { NO_LINK_PLAN_TEXT } from '../lib/storefront'
 import { guardAnswerDates, renderAnswerDates } from '../lib/answerDates'
 import { localToday } from '../lib/dates'
 import { ChatMarkdown } from './ChatMarkdown'
@@ -119,16 +119,15 @@ function providerLabel(provider: AssistantProvider): string {
   return provider === 'anthropic' ? 'Anthropic' : 'OpenAI'
 }
 
-/** The link an app opens must be the user's publik sign-in in the system browser, never the WebView. */
-function openPublikLink(url: string) {
+/** publik's bare support page ("Report this answer"), in the in-app sheet. It is not the sign-in and not a purchase page. */
+function openPublikPage(url: string) {
   void Browser.open({ url })
 }
 
-/** What the first-run card (CONTRACT §12.1) shows: the plan use (a percent, never money) and how AI is paid for. */
+/** What the first-run card (CONTRACT §12.1) shows: the plan use (a percent, never money). It has no purchase link. */
 interface PublikCard {
   balanceMicros: number | null
   claimState: PublikClaimState | null
-  claimUrl: string | null
 }
 
 export function AssistantScreen() {
@@ -159,8 +158,8 @@ export function AssistantScreen() {
   const [publikError, setPublikError] = useState<PublikApiError | null>(null)
   const [publikBusy, setPublikBusy] = useState(false)
   const [publikEndpointState, setPublikEndpointState] = useState<PublikEndpoint | null>(null)
-  const [claimUrl, setClaimUrl] = useState<string | null>(null)
-  const [claimState, setClaimState] = useState<PublikClaimState | null>(null)
+  // The iOS app on a storefront where publik AI use is not offered (lib/storefront.ts): own key only.
+  const [publikBlocked, setPublikBlocked] = useState(false)
   const [publikCard, setPublikCard] = useState<PublikCard | null>(null)
   // "AI chat is optional" (lib/healthConsent.ts): nothing goes to a provider before "Turn on AI chat".
   // `text` is the message that waits for the answer (null: the screen came when AI chat opened).
@@ -174,7 +173,7 @@ export function AssistantScreen() {
   const [providersFrom, setProvidersFrom] = useState<'wallet' | 'phone' | 'none'>('none')
   const [providersChecking, setProvidersChecking] = useState(false)
   const subscriptionTokens = claudeSubscriptionTokensAllowed()
-  // Purchase links, buttons and prices: US App Store storefront only (lib/storefront.ts).
+  // The one purchase link: US App Store storefront only (lib/storefront.ts).
   const purchaseLinks = usePurchaseLinks()
   const scroller = useRef<HTMLDivElement>(null)
   const composerInput = useRef<HTMLTextAreaElement>(null)
@@ -188,8 +187,6 @@ export function AssistantScreen() {
       const kept = wallet.aiProviders ?? (await cachedAiProviders())
       setAiProviders(kept)
       setProvidersFrom(kept && !wallet.aiProviders ? 'phone' : 'wallet')
-      if (wallet.claimState) setClaimState(wallet.claimState)
-      if (wallet.claimUrl) setClaimUrl(wallet.claimUrl)
       return wallet
     } catch {
       // the line stays "Ready"; nothing is charged by a failed read. Offline: the list kept on this phone.
@@ -217,6 +214,7 @@ export function AssistantScreen() {
         publikKey,
         local,
         endpoint,
+        blocked,
       ] = await Promise.all([
         getSetting(SK.aiModel),
         getSetting(SK.aiBaseUrl),
@@ -229,10 +227,11 @@ export function AssistantScreen() {
         hasPublikKey(),
         publikLocalState(),
         publikEndpoint(),
+        publikAiBlockedByStorefront(),
       ])
-      // No saved provider yet: the answer to the gate's plan screen decides
-      // (Connect your plan = publik API); with no answer, a publik-capable build preselects publik.
-      // The Settings row shows the same choice (activeAiProvider in lib/publik.ts).
+      // No saved provider yet: a build where publik API is offered here preselects it (never outside
+      // the US App Store storefront in the iOS app). The Settings row shows the same choice
+      // (activeAiProvider in lib/publik.ts).
       const nextProvider: AssistantProvider = await activeAiProvider()
 
       // One-time migration from the old Dexie implementation. Plaintext is
@@ -251,9 +250,8 @@ export function AssistantScreen() {
             : legacyKey || savedOpenAiKey
       if (!alive) return
       setPublikHere(available)
+      setPublikBlocked(blocked)
       setPublikEndpointState(endpoint)
-      setClaimUrl(local.claimUrl)
-      setClaimState(local.claimState)
       setProvider(nextProvider)
       setModel(savedModel || defaultModel(nextProvider))
       setBaseUrl(savedBaseUrl || '')
@@ -272,13 +270,12 @@ export function AssistantScreen() {
           setPublikCard({
             balanceMicros: local.starterMicros,
             claimState: local.claimState,
-            claimUrl: local.claimUrl,
           })
         }
         void refreshWallet().then((wallet) => {
           if (!alive || !wallet) return
           setPublikCard((card) =>
-            card ? { ...card, balanceMicros: wallet.balanceMicros, claimState: wallet.claimState ?? card.claimState, claimUrl: wallet.topUpUrl ?? card.claimUrl } : card,
+            card ? { ...card, balanceMicros: wallet.balanceMicros, claimState: wallet.claimState ?? card.claimState } : card,
           )
         })
       }
@@ -380,8 +377,6 @@ export function AssistantScreen() {
       const key = install.key ?? (await getSecureSecretOrForget(SECURE_SECRET_KEYS.publikApiKey))
       setApiKey(key)
       setPublikEndpointState(install.endpoint)
-      setClaimUrl(install.claimUrl)
-      setClaimState(install.claimState)
       await Promise.all([
         setSetting(SK.aiProvider, 'publik'),
         setSetting(SK.aiModel, PUBLIK_MODELS.some((m) => m.id === model) ? model : DEFAULT_PUBLIK_MODEL),
@@ -393,7 +388,6 @@ export function AssistantScreen() {
       setPublikCard({
         balanceMicros: install.balanceMicros,
         claimState: install.claimState,
-        claimUrl: install.claimUrl,
       })
       return key
     } catch (reason) {
@@ -499,8 +493,6 @@ export function AssistantScreen() {
     setApiKey(null)
     setPublikUsage(null)
     setPublikCard(null)
-    setClaimUrl(null)
-    setClaimState(null)
     setNotice(
       gateMode() === 'optional'
         ? 'publik API disconnected from this phone. Sign in again from Settings > publik or from Lunara AI.'
@@ -593,7 +585,6 @@ export function AssistantScreen() {
       // Guessed calendar dates go before the answer is kept; the placeholders stay (lib/answerDates.ts).
       setMessages([...next, { role: 'assistant', content: guardAnswerDates(reply.text).text, asOf: localToday() }])
       if (reply.publik) {
-        if (reply.publik.claimState) setClaimState(reply.publik.claimState)
         // The plan use comes from GET /wallet (percent and reset), not from the reply headers.
         void refreshWallet()
       }
@@ -621,13 +612,14 @@ export function AssistantScreen() {
   }
 
   function publikErrorAction(failure: PublikApiError): { label: string; run: () => void } | null {
-    // "Add a plan or pack": US App Store storefront only; an unknown storefront gets no button (lib/storefront.ts).
-    const linkLabel = publikErrorLinkLabel(failure, claimState, purchaseLinks)
+    // The one purchase link: US App Store storefront only, in Safari, outside the app (lib/storefront.ts).
+    // Every other or unknown storefront gets no button and no text about where to buy.
+    const linkLabel = publikErrorLinkLabel(failure, purchaseLinks)
     switch (failure.kind) {
       case 'needs_credit':
-        return linkLabel ? { label: linkLabel, run: () => openPublikLink(failure.link as string) } : null
+        return linkLabel ? { label: linkLabel, run: () => void openPurchaseLink(failure.link) } : null
       case 'rate_limited':
-        return linkLabel ? { label: linkLabel, run: () => openPublikLink(failure.link as string) } : { label: 'Retry', run: () => void send(messages.at(-1)?.content) }
+        return linkLabel ? { label: linkLabel, run: () => void openPurchaseLink(failure.link) } : { label: 'Retry', run: () => void send(messages.at(-1)?.content) }
       case 'unreachable':
         return { label: 'Retry', run: () => void send(messages.at(-1)?.content) }
       case 'disconnected':
@@ -641,17 +633,14 @@ export function AssistantScreen() {
   const publikConsentWaits = chatAsk?.destination.id === 'publik' && providersFrom === 'none' && aiProviders === null
   const publikConsentOffline = publikConsentWaits && !providersChecking
   const sharedCount = Object.values(consent).filter(Boolean).length
-  const linkTarget = claimUrl
-  const linkLabel = publikLinkButtonLabel(claimState)
 
+  // No AI use left: the neutral words (AI_NOT_AVAILABLE), never a price, a plan offer or a place to buy.
   const publikErrorBlock = publikError && (
     <div className="assistant-error" role="alert">
       <span>
         {publikError.planLimit
-          ? planLimitText(publikError.resetsAt ?? planUseFrom(publikUsage)?.resetsAt ?? null, purchaseLinks)
-          : !purchaseLinks && publikError.kind === 'needs_credit'
-            ? notLinkedText(false)
-            : publikError.message}
+          ? planLimitText(publikError.resetsAt ?? planUseFrom(publikUsage)?.resetsAt ?? null)
+          : publikError.message}
       </span>
       <div className="assistant-error-actions">
         {(() => {
@@ -780,14 +769,9 @@ export function AssistantScreen() {
             <PlanUseMeter usage={publikUsage ?? usageFromBalance(publikCard.balanceMicros, publikCard.claimState)} className="publik-balance" />
           </section>
           <section className="card ai-setup-card">
-            <p className="microcopy">{purchaseLinks ? PUBLIK_PLAN_SENTENCE : `${PUBLIK_PLAN_SENTENCE} ${NO_LINK_PLAN_TEXT}`}</p>
+            <p className="microcopy">{PUBLIK_PLAN_SENTENCE}</p>
             <p className="microcopy">{publikDataPath(aiProviders)}</p>
           </section>
-          {purchaseLinks && publikCard.claimUrl && (
-            <button className="cta" onClick={() => openPublikLink(publikCard.claimUrl as string)}>
-              {publikLinkButtonLabel(publikCard.claimState)}
-            </button>
-          )}
           <button className="text-button" onClick={() => void dismissPublikCard()}>
             {publikCard.claimState === 'claimed' ? 'Start chatting' : 'Not now'}
           </button>
@@ -802,6 +786,7 @@ export function AssistantScreen() {
                 ? 'publik API needs no key. If you add your own key, Lunara keeps it on this phone and sends it only to that provider.'
                 : 'Lunara keeps your key on this phone and sends it only to that provider.'}
             </p>
+            {publikBlocked && <p className="microcopy">{AI_NOT_AVAILABLE} You can use your own AI provider key.</p>}
             <div className="ai-provider-grid">
               {publikHere && (
                 <button
@@ -852,23 +837,11 @@ export function AssistantScreen() {
                 {apiKey && <PlanUseMeter usage={publikUsage} className="microcopy" />}
                 <p className="microcopy">
                   <strong>Plan.</strong> {PUBLIK_PLAN_SENTENCE}
-                  {purchaseLinks ? '' : ` ${NO_LINK_PLAN_TEXT}`}
                 </p>
                 <p className="microcopy">
                   <strong>Where your messages go.</strong> {publikDataPath(aiProviders)}
                 </p>
-                {purchaseLinks && apiKey && linkTarget && (
-                  <button className="text-button" onClick={() => openPublikLink(linkTarget)}>
-                    {linkLabel}
-                  </button>
-                )}
-                {purchaseLinks ? (
-                  <a className="microcopy" href="https://publikhq.com/developers#why" target="_blank" rel="noreferrer">
-                    publik API terms
-                  </a>
-                ) : (
-                  <p className="microcopy">publik API terms apply.</p>
-                )}
+                <p className="microcopy">publik API terms apply.</p>
                 {apiKey && (
                   <button className="text-button danger" onClick={() => void disconnect()} disabled={publikBusy}>
                     Disconnect publik API
@@ -1139,7 +1112,7 @@ export function AssistantScreen() {
                   key={reason.id}
                   onClick={() => {
                     setReportingAnswer(null)
-                    openPublikLink(publikSupportUrl({ reason: reason.id }))
+                    openPublikPage(publikSupportUrl({ reason: reason.id }))
                   }}
                 >
                   {reason.label}

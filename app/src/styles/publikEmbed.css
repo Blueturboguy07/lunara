@@ -1,0 +1,46 @@
+/* Sign in with publik inside the app (components/PublikSignInFrame.tsx): a full-screen frame over Lunara's page. */
+.publik-embed {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.publik-embed-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.publik-embed-title {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.publik-embed-close {
+  min-height: 44px;
+  min-width: 64px;
+  font-weight: 600;
+}
+
+.publik-embed-status {
+  margin: 16px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.publik-embed-frame {
+  flex: 1;
+  display: block;
+  width: 100%;
+  border: 0;
+  background: #ffffff;
+}

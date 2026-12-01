@@ -1,12 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { gateMode } from '../lib/buildFlags'
+import type { EmbedResult } from '../lib/embeddedSignIn'
 import {
-  applyChoiceToAi,
   ensureSignedIn,
   gateScreen,
   needsSignInOnDemand,
   onPublikSignOut,
-  openPublikSheet,
   openWithoutWall,
   problemText,
   signInOnDemand,
@@ -15,22 +14,20 @@ import {
   type GateScreen,
   type GateUI,
 } from '../lib/publik'
-import { useApp } from '../state/appStore'
 import { LunaraMark } from './LunaraMark'
+import { PublikSignInFrame } from './PublikSignInFrame'
 
 /**
  * Sign in with publik. The words and the order of the screens come from the
- * publik module (lib/publik.ts); this file only draws them. Sign-in opens
- * publik's bare in-app page (inAppClaimUrl in lib/publik.ts) in the in-app
- * sheet (openPublikSheet): SFSafariViewController on iOS, which closes by itself
- * after the sign-in, a Custom Tab on Android. The US "Get a plan" link opens the
- * normal publik site there.
+ * publik module (lib/publik.ts); this file only draws them. "Sign in with publik"
+ * shows publik's sign-in page (/embed/claim/<CODE>) in a frame INSIDE the app
+ * (PublikSignInFrame): no browser and no system browser sheet opens. The gate
+ * shows no plan screen and no purchase link.
  *
  * PUBLIK_GATE_MODE (lib/buildFlags.ts):
  *   required (default)  <PublikGate> is a wall before onboarding, the PIN lock and the tabs.
- *                       After onboarding (the age is known), askPlanAfterOnboarding() shows
- *                       the plan screen to an adult. Every sign-out (Settings, Lunara AI,
- *                       Delete account) shows the wall again at once.
+ *                       Every sign-out (Settings, Lunara AI, Delete account) shows the wall
+ *                       again at once.
  *   optional            <PublikGate> shows nothing at start. <RequirePublik> around Lunara AI
  *                       and the Settings sign-in row asks for sign-in, with "Not now".
  */
@@ -43,6 +40,21 @@ const listeners = new Set<(screen: GateScreen | null) => void>()
 function draw(screen: GateScreen | null): void {
   shown = screen
   for (const listener of listeners) listener(screen)
+}
+
+// The sign-in frame, one at a time, shared by every mount.
+type OpenFrame = { url: string; end: (result: EmbedResult) => void }
+let frame: OpenFrame | null = null
+const frameListeners = new Set<(open: OpenFrame | null) => void>()
+
+function drawFrame(open: OpenFrame | null): void {
+  frame = open
+  for (const listener of frameListeners) listener(open)
+}
+
+/** Tests only: the sign-in frame that shows now (its URL, and how the frame ends it), or null. */
+export function _signInFrameForTests(): OpenFrame | null {
+  return frame
 }
 
 const ui: GateUI = {
@@ -59,21 +71,23 @@ const ui: GateUI = {
       )
     })
   },
-  // The in-app sheet; with `watch` it closes by itself when publik says the work is done (lib/publik.ts).
-  openUrl(url, watch) {
-    openPublikSheet(url, watch)
+  // Sign in with publik inside the app: publik's page in a frame over this page. No browser opens.
+  signIn(url) {
+    return new Promise<EmbedResult>((resolve) => {
+      const open: OpenFrame = {
+        url,
+        end: (result) => {
+          if (frame === open) drawFrame(null)
+          resolve(result)
+        },
+      }
+      drawFrame(open)
+    })
   },
 }
 
-/**
- * "Use my publik plan" selects publik API for Lunara AI. "Use my own AI key" changes
- * no AI setting: Lunara AI opens on the key entry, and nothing changes until the
- * person saves a key there (blind test round 2, M2).
- */
 async function settle<T extends GateResult | null>(result: T): Promise<T> {
-  if (result?.chosenNow && result.choice) await applyChoiceToAi(result.choice).catch(() => undefined)
   draw(null)
-  if (result?.chosenNow && result.choice === 'own_key') useApp.getState().openAiKeyEntry()
   return result
 }
 
@@ -123,17 +137,6 @@ export function signInWithPublik(): Promise<GateResult | null> {
     }))
 }
 
-/**
- * Required mode, when onboarding ends: the gate runs once more. The person is
- * signed in, and now the age is known, so an adult sees the plan screen
- * (a minor never does). Optional mode asks at Lunara AI instead.
- */
-export function askPlanAfterOnboarding(): void {
-  if (gateMode() !== 'required') return
-  wall = null
-  void passWall()
-}
-
 function useGateScreen(): [GateScreen | null, boolean, (action: GateAction) => void] {
   const [screen, setScreen] = useState<GateScreen | null>(shown)
   const [busy, setBusy] = useState(false)
@@ -156,6 +159,19 @@ function useGateScreen(): [GateScreen | null, boolean, (action: GateAction) => v
     resolve(action)
   }
   return [screen, busy, press]
+}
+
+/** The sign-in frame, over everything else, while the gate shows it. */
+function SignInFrameHost() {
+  const [open, setOpen] = useState<OpenFrame | null>(frame)
+  useEffect(() => {
+    frameListeners.add(setOpen)
+    setOpen(frame)
+    return () => {
+      frameListeners.delete(setOpen)
+    }
+  }, [])
+  return open ? <PublikSignInFrame key={open.url} url={open.url} onEnd={open.end} /> : null
 }
 
 function GateCard({ screen, busy, press, overlay }: { screen: GateScreen; busy: boolean; press: (action: GateAction) => void; overlay?: boolean }) {
@@ -199,10 +215,15 @@ function GateCard({ screen, busy, press, overlay }: { screen: GateScreen; busy: 
   )
 }
 
-/** Any gate screen asked while the app is on screen (the plan after onboarding, an on-demand sign-in). */
+/** Any gate screen asked while the app is on screen (an on-demand sign-in, the wall after a sign-out). */
 function GateOverlay() {
   const [screen, busy, press] = useGateScreen()
-  return screen ? <GateCard screen={screen} busy={busy} press={press} overlay /> : null
+  return (
+    <>
+      {screen ? <GateCard screen={screen} busy={busy} press={press} overlay /> : null}
+      <SignInFrameHost />
+    </>
+  )
 }
 
 export function PublikGate({ children }: { children: ReactNode }) {
@@ -245,7 +266,12 @@ export function PublikGate({ children }: { children: ReactNode }) {
       </>
     )
   if (!screen) return <div className="page page-loading" role="status" aria-label="Checking your publik sign-in" />
-  return <GateCard screen={screen} busy={busy} press={press} />
+  return (
+    <>
+      <GateCard screen={screen} busy={busy} press={press} />
+      <SignInFrameHost />
+    </>
+  )
 }
 
 /**

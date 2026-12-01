@@ -52,7 +52,7 @@ export const TRACKER_CATALOG: readonly TrackerSection[] = [
   },
   {
     id: 'intimacy',
-    label: 'Sex & drive',
+    label: 'Intimacy & desire',
     description: 'Private intimacy notes',
     itemCount: SEX_OPTIONS.length,
   },

@@ -233,30 +233,25 @@ no balance and reads nothing.
 ## Sign in with publik
 
 Lunara opens with **Sign in with publik**, before onboarding, the PIN lock and
-the tabs. The link opens publik's bare sign-in page in the in-app browser
-(Safari view on iPhone, a Custom Tab on Android): the app adds `in_app=1` to the
-`claim_url` from publik, and publik shows its in-app page with no site
-navigation, footer, prices or plan links. On iPhone the in-app browser closes by
-itself when the sign-in is done. While Lunara is in the foreground it checks the sign-in every
-3 seconds; it stops in the background and checks again at once when you come
-back. Then onboarding asks your age. After that, an adult picks **Get a plan**,
-**Connect your plan** or **Use my own key** (a person under 18 never sees this
-screen); "Use my own key" keeps the Anthropic / OpenAI paths above exactly as
-they were. "Use my own AI key" opens the key entry in Lunara AI at once and
-changes no setting until you save a key. You can change the choice later in
-Settings → publik.
+the tabs. The screen says: "This app uses your publik account. Tap Sign in with
+publik and sign in here. No browser opens." The sign-in runs inside the app:
+publik's page `/embed/claim/<CODE>` shows in a frame over Lunara's own screen
+(`app/src/components/PublikSignInFrame.tsx`). You sign in with a code from your
+email or with your password. The page shows no plan and no price on a phone.
+When it is done, the frame closes by itself and Lunara reads your sign-in from
+publik. **Close** ends the frame at any time. No browser and no browser sheet
+opens. There is no plan screen after the sign-in. "Use my own key" keeps the
+Anthropic / OpenAI paths above exactly as they were.
 
-**Purchase links follow the App Store storefront** (`app/src/lib/storefront.ts`).
-The iOS app reads the storefront country from StoreKit (`appStoreStorefront` in
-`LunaraNativePlugin.swift`).
+**publik AI and purchase links follow the App Store storefront**
+(`app/src/lib/storefront.ts`). The iOS app reads the storefront country from
+StoreKit (`appStoreStorefront` in `LunaraNativePlugin.swift`).
 
 | Storefront | What the app shows |
 |---|---|
-| United States (`USA`) | **Get a plan**, the top-up links and the prices, as built. |
-| Every other country, or unknown (no StoreKit answer, Android, a browser) | No purchase link, no purchase button, no price. The app says: To get a plan, search for "publik" on Google. |
-
-**Connect your plan** and **Use my own key** stay on every storefront. The
-Android app has no storefront reading, so it shows no purchase links.
+| United States (`USA`) | Lunara AI on publik API. When the account has no AI use left: "AI features are not available on this account right now." and one button, **Get a plan on publikhq.com**, which opens Safari outside the app. |
+| Every other country, or unknown (no StoreKit answer) | No publik AI use, no purchase link or button, no price, no plan words. Lunara AI works with your own Anthropic or OpenAI key. |
+| Android, a browser build | publik AI as before; no purchase link or button. |
 
 Build settings (one environment value each at `pnpm build:native` time,
 `src/lib/buildFlags.ts`):
@@ -307,12 +302,12 @@ fails when they differ.
     simulator and in an Android emulator.
   - `PUBLIK_TEST_SIGN_IN=1` (iOS simulator: `SIMCTL_CHILD_PUBLIK_TEST_SIGN_IN=1`).
     The gate taps "Sign in with publik" once by itself, and the app prints
-    `publik sheet: opened`, `publik sheet: closed by the app` and `publik
-    sign-in test: passed lunara <version>`. CI runs
-    `.github/scripts/ios-sheet-test.sh` with a fake publik
-    (`.github/scripts/fake-publik.mjs`) that says "claimed" 20 seconds after
-    the sign-in sheet opened. The test fails when the sheet does not close by
-    itself within 5 seconds of the claim.
+    `publik embed: opened`, `publik embed: done` and `publik sign-in test:
+    passed lunara <version>`. CI runs `.github/scripts/ios-embed-test.sh` with
+    a fake publik (`.github/scripts/fake-publik.mjs`) whose embedded page signs
+    in a few seconds after it loads. The test fails when the page does not load
+    in a frame inside the app, when an old browser sign-in page or sheet opens,
+    or when the frame does not close by itself within 5 seconds of the sign-in.
 - **Delete account.** Settings → Danger zone → Delete account says what is
   deleted (the publik account, for all publik apps), deletes Lunara's publik
   data on this phone, asks separately before it deletes cycle data, then opens
@@ -325,8 +320,8 @@ fails when they differ.
   page with only the app name and that reason (`reason`, `reason_label`). It
   sends no chat text and no health data. Settings → publik → publik privacy policy opens
   `https://publikhq.com/in-app/privacy` in the in-app browser. The in-app
-  browser opens only these in-app pages; the US-storefront "Get a plan" and
-  top-up links open the normal publik site.
+  browser opens only these in-app pages; the sign-in never uses it. On the US
+  storefront only, "Get a plan on publikhq.com" opens Safari, outside the app.
 - **AI chat is optional.** Without AI chat, your health and cycle data stays
   on this phone (an encrypted backup, if you turn it on, sends a copy that the
   backup server cannot read). Before the first AI chat message to a provider,
