@@ -1,8 +1,8 @@
 {
   "name": "@lunara/app",
   "private": true,
-  "version": "0.2.7",
-  "buildNumber": 7,
+  "version": "0.2.8",
+  "buildNumber": 8,
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -112,8 +112,15 @@ export const PUBLIK_LINK_STARTER_MICROS = 50_000
 export const PUBLIK_PLAN_SENTENCE =
   'Lunara AI uses your publik plan. Lunara shows how much of the plan limit you used, as a percent, and when it resets.'
 
-/** Where purchase links are not allowed (lib/storefront.ts): the only words about getting a plan. */
-export const NO_LINK_PLAN_TEXT = 'To get a plan, search for "publik" on Google.'
+/**
+ * The words when publik AI cannot answer for want of AI use (402, a plan limit): neutral, with no
+ * price, no plan offer and no place to buy (App Store 3.1.1). The same on every storefront; only
+ * the US storefront adds the one link button (PURCHASE_LINK_LABEL, lib/storefront.ts).
+ */
+export const AI_NOT_AVAILABLE = 'AI features are not available on this account right now.'
+
+/** The one purchase link of the app: the US App Store storefront only, opened in Safari, outside the app. */
+export const PURCHASE_LINK_LABEL = 'Get a plan on publikhq.com'
 
 /** True when a text names an amount of money: a dollar sign and a digit, or a number with "USD" or "dollars". */
 export function namesMoney(text: string): boolean {
@@ -225,18 +232,15 @@ export function resetsLabel(resetsAt: string | null, now: Date = new Date()): st
   return `on ${at.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`
 }
 
-/** The plan-limit message: what happened, when it resets, how to get more (storefront rule), and "use your own key". */
-export function planLimitText(resetsAt: string | null, purchaseLinks: boolean, now: Date = new Date()): string {
+/** No AI use left (a plan limit): the neutral words, and the day to try again when publik said it. Never a price or a place to buy. */
+export function planLimitText(resetsAt: string | null, now: Date = new Date()): string {
   const when = resetsLabel(resetsAt, now)
-  const first = `Your publik plan limit is reached. ${when ? `It resets ${when}.` : 'It resets at the start of the next plan period.'}`
-  return purchaseLinks ? `${first} Add a plan or pack at the link below, or use your own key.` : `${first} ${NO_LINK_PLAN_TEXT} Or use your own key.`
+  return when ? `${AI_NOT_AVAILABLE} Try again ${when}.` : AI_NOT_AVAILABLE
 }
 
-/** A phone that is not linked to a publik account yet (no plan to use). */
-export function notLinkedText(purchaseLinks: boolean): string {
-  return purchaseLinks
-    ? 'This phone is not linked to a publik plan yet. Link it at the link below, or use your own key.'
-    : `This phone is not linked to a publik plan yet. ${NO_LINK_PLAN_TEXT} Or use your own key.`
+/** A phone that is not linked to a publik account (no AI use to use): the same neutral words. */
+export function notLinkedText(): string {
+  return AI_NOT_AVAILABLE
 }
 
 /** A usage record from a balance only (POST /installs): enough for "Plan active" or "Plan limit reached". */
@@ -291,22 +295,17 @@ export function publikDataPath(providers?: readonly string[] | null): string {
 export const PUBLIK_DATA_PATH = publikDataPath(null)
 
 /**
- * The link button under a publik error ("Add a plan or pack"): only on the US App Store storefront.
- * An unknown storefront (the simulator, Android, a browser build) gets no button; the text says
- * NO_LINK_PLAN_TEXT instead.
+ * The one purchase link button under a publik error (PURCHASE_LINK_LABEL): only on the US App Store
+ * storefront, only when the account has no AI use left (402, or a plan limit), and only with
+ * publik's own link. Every other storefront, or an unknown one (the simulator, Android, a browser
+ * build), gets no button and no text about where to buy.
  */
 export function publikErrorLinkLabel(
-  failure: { kind: PublikErrorKind; link: string | null },
-  claimState: PublikClaimState | null,
+  failure: { kind: PublikErrorKind; link: string | null; planLimit?: boolean },
   purchaseLinks: boolean,
 ): string | null {
-  if (!purchaseLinks || !failure.link) return null
-  return failure.kind === 'needs_credit' || failure.kind === 'rate_limited' ? publikLinkButtonLabel(claimState) : null
-}
-
-/** The primary button while anonymous (CONTRACT §12.1c) and once claimed (§12.2). */
-export function publikLinkButtonLabel(claimState: PublikClaimState | null): string {
-  return claimState === 'claimed' ? 'Add a plan or pack' : 'Link this phone & pick a plan'
+  if (!purchaseLinks || !publikUrl(failure.link)) return null
+  return failure.kind === 'needs_credit' || (failure.kind === 'rate_limited' && failure.planLimit === true) ? PURCHASE_LINK_LABEL : null
 }
 
 /** Only https://publikhq.com/… links are ever opened from the app (CONTRACT §11.4). */
@@ -409,10 +408,10 @@ export async function publikErrorFrom(response: Response): Promise<PublikApiErro
     case 402: {
       const resetsAt = typeof err.resets_at === 'string' ? err.resets_at : null
       if (err.type === 'model_requires_claim') {
-        return new PublikApiError('needs_credit', 'The most capable model needs a publik account. Link this phone at the link below, pick another model, or use your own key.', topUp)
+        return new PublikApiError('needs_credit', `${AI_NOT_AVAILABLE} Pick another model, or use your own key.`, topUp)
       }
-      if (!claimed) return new PublikApiError('needs_credit', notLinkedText(true), topUp)
-      return new PublikApiError('needs_credit', planLimitText(resetsAt, true), topUp, null, null, true, resetsAt)
+      if (!claimed) return new PublikApiError('needs_credit', notLinkedText(), topUp)
+      return new PublikApiError('needs_credit', planLimitText(resetsAt), topUp, null, null, true, resetsAt)
     }
     case 401: {
       if (err.type === 'key_revoked') {
@@ -439,9 +438,9 @@ export async function publikErrorFrom(response: Response): Promise<PublikApiErro
       )
     case 429: {
       const resetsAt = typeof err.resets_at === 'string' ? err.resets_at : null
-      if (err.type === 'week_budget_reached') return new PublikApiError('rate_limited', planLimitText(resetsAt, true), topUp, retryAfter, null, true, resetsAt)
+      if (err.type === 'week_budget_reached') return new PublikApiError('rate_limited', planLimitText(resetsAt), topUp, retryAfter, null, true, resetsAt)
       if (err.type === 'daily_cap_reached') {
-        return new PublikApiError('rate_limited', 'publik API has reached today’s use limit for this phone. It resets at midnight UTC.', topUp, retryAfter)
+        return new PublikApiError('rate_limited', 'publik API has reached today’s use limit for this phone. It resets at midnight UTC.', null, retryAfter)
       }
       return new PublikApiError('rate_limited', 'publik API is busy. Try again shortly.', null, retryAfter)
     }

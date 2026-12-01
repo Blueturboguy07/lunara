@@ -39,7 +39,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>app.lunara.mobile.openrouter</string>
+			<string>app.lunara.mobile</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>lunara</string>

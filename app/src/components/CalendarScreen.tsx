@@ -121,7 +121,7 @@ export function CalendarScreen() {
               setViewMode('month')
             }}
           >
-            {editingPeriods ? 'Done editing' : 'Edit period dates'}
+            {editingPeriods ? 'Done editing' : 'Change period dates'}
           </button>
           <button
             onClick={() => {

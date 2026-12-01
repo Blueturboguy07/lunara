@@ -1,9 +1,7 @@
-import { Browser } from '@capacitor/browser'
 import { Children, isValidElement, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { LunaraMark } from '../components/LunaraMark'
 import { APP_NAME } from '../lib/appName'
 import { PlanUseMeter } from '../components/PlanUseMeter'
-import { usePurchaseLinks } from '../components/usePurchaseLinks'
 import {
   createDefaultHealthProfile,
   db,
@@ -29,12 +27,11 @@ import {
   type AssistantProvider,
 } from '../lib/assistant'
 import { localToday } from '../lib/dates'
-import { NO_LINK_PLAN_TEXT } from '../lib/storefront'
 import { DATA_STAYS_ON_PHONE, healthDestination, ownKeyDataPath } from '../lib/healthConsent'
 import {
   DEFAULT_PUBLIK_MODEL,
-  gateAsksPlanHere,
   isAdultBirthYear,
+  onboardingSkipsAiStep,
   markPublikCardSeen,
   provisionPublik,
   PUBLIK_BUILD,
@@ -42,7 +39,6 @@ import {
   PUBLIK_PLAN_SENTENCE,
   publikAvailable,
   usageFromBalance,
-  publikLinkButtonLabel,
   PublikApiError,
   readCredential,
   setChoice,
@@ -160,14 +156,15 @@ const TRACKING_AREAS: Option[] = [
   { id: 'sexual-wellbeing', icon: '♡', label: 'Sexual wellbeing' },
 ]
 
+/** From head to pelvis, then whole-body signs. */
 const SYMPTOM_OPTIONS: Option[] = [
-  { id: 'cramps', label: 'Cramps' },
-  { id: 'fatigue', label: 'Fatigue' },
-  { id: 'bloating', label: 'Bloating' },
-  { id: 'tender-breasts', label: 'Tender breasts' },
   { id: 'headache', label: 'Headache' },
-  { id: 'backache', label: 'Backache' },
-  { id: 'acne', label: 'Acne or oily skin' },
+  { id: 'tender-breasts', label: 'Breast soreness' },
+  { id: 'cramps', label: 'Cramping' },
+  { id: 'bloating', label: 'Feeling bloated' },
+  { id: 'backache', label: 'Back pain' },
+  { id: 'acne', label: 'Skin breakouts' },
+  { id: 'fatigue', label: 'Tiredness' },
   { id: 'insomnia', label: 'Trouble sleeping' },
   { id: 'hot-flashes', label: 'Hot flashes' },
   { id: 'night-sweats', label: 'Night sweats' },
@@ -189,32 +186,34 @@ const CONDITION_OPTIONS: Array<Option & { id: HealthCondition }> = [
   { id: 'other', label: 'Another relevant condition' },
 ]
 
+/** Bleeding amount, bleeding timing, pain, then cycle timing. */
 const ABNORMALITY_OPTIONS: Option[] = [
-  { id: 'unpredictable-cycles', label: 'Unpredictable cycles' },
-  { id: 'missed-periods', label: 'Periods sometimes disappear for months' },
   { id: 'heavy-bleeding', label: 'Very heavy bleeding' },
-  { id: 'spotting-between-periods', label: 'Spotting between periods' },
-  { id: 'bleeding-over-8-days', label: 'Bleeding that lasts more than 8 days' },
-  { id: 'severe-pain', label: 'Pain that disrupts daily life' },
+  { id: 'bleeding-over-8-days', label: 'Bleeding for more than 8 days' },
+  { id: 'spotting-between-periods', label: 'Spotting on non-period days' },
+  { id: 'severe-pain', label: 'Pain that stops my usual activities' },
+  { id: 'unpredictable-cycles', label: 'Cycle length changes a lot' },
+  { id: 'missed-periods', label: 'Months with no period' },
   { id: 'none', label: 'None of these' },
 ]
 
 const HORMONAL_SIGNAL_OPTIONS: Option[] = [
-  { id: 'acne-oily-skin', label: 'Acne or oily skin' },
-  { id: 'excess-hair', label: 'New facial or body hair' },
-  { id: 'hair-loss', label: 'Hair thinning or loss' },
-  { id: 'weight-change', label: 'Unexplained weight change' },
-  { id: 'low-libido', label: 'Lower sex drive' },
   { id: 'hot-flashes', label: 'Hot flashes or night sweats' },
+  { id: 'hair-loss', label: 'Thinner hair on the head' },
+  { id: 'excess-hair', label: 'More hair on the face or body' },
+  { id: 'acne-oily-skin', label: 'Oily skin or breakouts' },
+  { id: 'weight-change', label: 'Weight change with no clear reason' },
+  { id: 'low-libido', label: 'Less interest in sex' },
   { id: 'none', label: 'None of these' },
 ]
 
+/** In the order of a night: bedtime, falling asleep, the night, the morning. */
 const SLEEP_GOALS: Option[] = [
-  { id: 'fall-asleep', label: 'Fall asleep more easily' },
-  { id: 'stay-asleep', label: 'Stay asleep through the night' },
-  { id: 'wake-rested', label: 'Wake up feeling more rested' },
-  { id: 'sleep-quality', label: 'Understand sleep quality' },
-  { id: 'bedtime-routine', label: 'Build a steadier bedtime routine' },
+  { id: 'bedtime-routine', label: 'Keep a regular bedtime' },
+  { id: 'fall-asleep', label: 'Fall asleep faster' },
+  { id: 'stay-asleep', label: 'Wake up less during the night' },
+  { id: 'wake-rested', label: 'Feel refreshed in the morning' },
+  { id: 'sleep-quality', label: 'Learn how well I sleep' },
 ]
 
 const HORMONAL_METHODS = new Set<ContraceptionMethod>([
@@ -470,8 +469,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [current, setCurrent] = useState<StepId>('welcome')
   const [draft, setDraft] = useState<Draft>(DEFAULT_DRAFT)
   const [provider, setProvider] = useState<AssistantProvider>('anthropic')
-  // Purchase links, buttons and prices: US App Store storefront only (lib/storefront.ts).
-  const purchaseLinks = usePurchaseLinks()
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState(DEFAULT_ANTHROPIC_MODEL)
   const [baseUrl, setBaseUrl] = useState('')
@@ -517,7 +514,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   const hormonalMethod = HORMONAL_METHODS.has(draft.contraception)
   const steps = useMemo<StepId[]>(() => {
-    const next: StepId[] = ['welcome', 'name', 'birth-year', 'privacy', 'goal']
+    // Lunara's order: the mode first, then about you, your cycle, your body and your day.
+    // 'privacy' stays after 'birth-year' (its age note needs the year) and 'sleep' after 'wellbeing' (sleepImpact).
+    const next: StepId[] = ['welcome', 'goal', 'name', 'birth-year', 'privacy']
     if (draft.goal === 'pregnancy') {
       next.push('pregnancy-context')
     } else {
@@ -526,17 +525,17 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       else next.push('cycle-history')
       if (draft.goal === 'ttc') next.push('ttc-context')
     }
-    next.push('tracking', 'symptom-baseline', 'conditions')
+    next.push('tracking', 'conditions')
     if (draft.goal !== 'pregnancy') next.push('cycle-signals')
-    next.push('wellbeing', 'movement', 'biometrics')
+    next.push('symptom-baseline', 'biometrics', 'wellbeing')
     if (
       draft.trackingAreas.includes('sleep') ||
       draft.sleepImpact === 'yes' ||
       draft.goal === 'peri'
     ) next.push('sleep')
-    next.push('summary')
-    // On a phone the publik gate asks how to pay for AI after onboarding (lib/publik.ts), so this step is for browser builds.
-    if (adult && !gateAsksPlanHere()) next.push('ai')
+    next.push('movement', 'summary')
+    // On a phone the AI setup is in Lunara AI (lib/publik.ts onboardingSkipsAiStep), so this step is for browser builds.
+    if (adult && !onboardingSkipsAiStep()) next.push('ai')
     next.push('finish')
     return next
   }, [adult, draft.goal, draft.sleepImpact, draft.trackingAreas, hormonalMethod])
@@ -912,7 +911,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <div className="ob-top-figure"><Moonseed mood="thinking" /></div>
         <QuestionIntro
           eyebrow="Let’s make this feel like yours"
-          title="What should Lunara call you?"
+          title="What name should Lunara use?"
           body="A first name or nickname is enough. AI chat never sends it."
         />
         <div className="field ob-hero-field">
@@ -937,8 +936,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     return (
       <Frame {...frameProps} chapter="About you">
         <QuestionIntro
-          eyebrow={draft.displayName ? `Nice to meet you, ${firstName(draft.displayName)}` : 'A useful baseline'}
-          title="What year were you born?"
+          eyebrow={draft.displayName ? `Hello, ${firstName(draft.displayName)}` : 'A useful baseline'}
+          title="What is your birth year?"
           body="Age changes which cycle ranges are considered typical. It does not decide what your body should do."
         />
         <div className="ob-number-stage">
@@ -1011,7 +1010,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   if (current === 'goal') {
     return (
-      <Frame {...frameProps} chapter="Your mode">
+      <Frame {...frameProps} chapter="About you">
         <QuestionIntro
           eyebrow="Choose your primary mode"
           title="What is happening in your life right now?"
@@ -1034,11 +1033,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   if (current === 'cycle-context') {
     return (
-      <Frame {...frameProps} chapter="Cycle context" onSkip={() => { patch({ contraception: 'prefer-not-to-say' }); next() }}>
-        <div className="ob-chapter-band">
-          <Moonseed mood="thinking" />
-          <div><span>Chapter 1</span><strong>How your cycle is shaped</strong></div>
-        </div>
+      <Frame {...frameProps} chapter="Your cycle" onSkip={() => { patch({ contraception: 'prefer-not-to-say' }); next() }}>
         <QuestionIntro
           eyebrow="Prediction eligibility"
           title="Are you using contraception now?"
@@ -1066,7 +1061,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       { id: 'unsure', label: 'I’m not sure yet', detail: 'That is enough to start. The periods you log from now on matter more than a guess.' },
     ]
     return (
-      <Frame {...frameProps} chapter="Cycle context" onSkip={() => { patch({ dateConfidence: 'unknown' }); next() }}>
+      <Frame {...frameProps} chapter="Your cycle" onSkip={() => { patch({ dateConfidence: 'unknown' }); next() }}>
         <QuestionIntro
           eyebrow="Your real history beats a generic 28-day cycle"
           title="What do you know about your recent periods?"
@@ -1162,7 +1157,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       { id: 'unsure', label: 'Not sure yet' },
     ]
     return (
-      <Frame {...frameProps} chapter="Cycle context" onSkip={next}>
+      <Frame {...frameProps} chapter="Your cycle" onSkip={next}>
         <QuestionIntro
           eyebrow="Your mode has adapted"
           title="What bleeding pattern have you noticed?"
@@ -1202,7 +1197,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             ? 'Estimated conception date'
             : 'Embryo transfer date'
     return (
-      <Frame {...frameProps} chapter="Pregnancy baseline" onSkip={next}>
+      <Frame {...frameProps} chapter="Your pregnancy" onSkip={next}>
         <div className="ob-chapter-band pregnancy">
           <Moonseed />
           <div><span>Pregnancy mode</span><strong>Start with a provisional timeline</strong></div>
@@ -1267,7 +1262,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   if (current === 'ttc-context') {
     return (
-      <Frame {...frameProps} chapter="Trying to conceive" onSkip={next}>
+      <Frame {...frameProps} chapter="Your cycle" onSkip={next}>
         <QuestionIntro
           eyebrow="A more useful fertility plan"
           title="When did you start trying?"
@@ -1290,10 +1285,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   if (current === 'tracking') {
     return (
       <Frame {...frameProps} chapter="Your tracker">
-        <div className="ob-chapter-band">
-          <Moonseed />
-          <div><span>Chapter 2</span><strong>Choose what deserves space</strong></div>
-        </div>
         <QuestionIntro
           eyebrow="You control the tracker"
           title="What would you like to understand?"
@@ -1311,7 +1302,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   if (current === 'symptom-baseline') {
     return (
-      <Frame {...frameProps} chapter="Your tracker" onSkip={next}>
+      <Frame {...frameProps} chapter="Your body" onSkip={next}>
         <QuestionIntro
           eyebrow="A baseline, not a diagnosis"
           title="What are you noticing today?"
@@ -1330,7 +1321,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   if (current === 'conditions') {
     return (
-      <Frame {...frameProps} chapter="Health context" onSkip={next}>
+      <Frame {...frameProps} chapter="Your body" onSkip={next}>
         <QuestionIntro
           eyebrow="Use only what you already know"
           title="Have you been told you have any of these?"
@@ -1354,7 +1345,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   if (current === 'cycle-signals') {
     return (
-      <Frame {...frameProps} chapter="Health context" onSkip={next}>
+      <Frame {...frameProps} chapter="Your body" onSkip={next}>
         <QuestionIntro
           eyebrow="What you have already noticed"
           title="Do any of these describe your cycle?"
@@ -1379,7 +1370,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       { id: 'unsure', label: 'Not sure' },
     ]
     return (
-      <Frame {...frameProps} chapter="Daily wellbeing" onSkip={next}>
+      <Frame {...frameProps} chapter="Your day" onSkip={next}>
         <QuestionIntro
           eyebrow="Look beyond period dates"
           title="Where does your cycle seem to show up?"
@@ -1387,9 +1378,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         />
         <div className="ob-impact-grid">
           {([
-            ['sleepImpact', 'Sleep', '☾'],
-            ['skinImpact', 'Skin', '✺'],
             ['activityImpact', 'Energy', '\u2197\uFE0E'],
+            ['skinImpact', 'Skin', '✺'],
+            ['sleepImpact', 'Sleep', '☾'],
           ] as const).map(([key, label, icon]) => (
             <section key={key}>
               <div><span aria-hidden="true">{icon}</span><strong>{label}</strong></div>
@@ -1410,11 +1401,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <h2 className="ob-subquestion">Mood or mental-health changes you want to track</h2>
         <ChipGrid
           options={[
-            { id: 'mood-swings', label: 'Mood swings' },
-            { id: 'anxiety', label: 'Anxiety' },
             { id: 'low-mood', label: 'Low mood' },
-            { id: 'irritability', label: 'Irritability' },
+            { id: 'anxiety', label: 'Worry or anxiety' },
+            { id: 'irritability', label: 'Feeling irritable' },
             { id: 'brain-fog', label: 'Brain fog' },
+            { id: 'mood-swings', label: 'Quick mood changes' },
             { id: 'none', label: 'None right now' },
           ]}
           values={draft.mentalHealthSignals}
@@ -1426,11 +1417,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             <h2 className="ob-subquestion">Sexual-wellbeing goals</h2>
             <ChipGrid
               options={[
-                { id: 'comfort', label: 'More comfort' },
-                { id: 'libido', label: 'Understand desire' },
+                { id: 'libido', label: 'Understand my desire' },
+                { id: 'comfort', label: 'Feel more comfortable' },
+                { id: 'confidence', label: 'Feel more confident' },
                 { id: 'connection', label: 'Feel more connected' },
-                { id: 'confidence', label: 'Build confidence' },
-                { id: 'prefer-not', label: 'Prefer not to answer' },
+                { id: 'prefer-not', label: 'I do not want to answer' },
               ]}
               values={draft.sexualWellnessGoals}
               exclusive="prefer-not"
@@ -1444,23 +1435,24 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   }
 
   if (current === 'movement') {
+    // From most active to least active.
     const activityOptions: Array<Option & { id: ActivityLevel }> = [
-      { id: 'mostly-sedentary', label: 'Mostly seated or resting' },
-      { id: 'some-active-breaks', label: 'Some active breaks' },
-      { id: 'on-feet-most-of-day', label: 'On my feet most of the day' },
-      { id: 'very-active', label: 'Very active most days' },
+      { id: 'very-active', label: 'Very active on most days' },
+      { id: 'on-feet-most-of-day', label: 'Standing or walking for much of the day' },
+      { id: 'some-active-breaks', label: 'Some movement during the day' },
+      { id: 'mostly-sedentary', label: 'Mostly sitting or resting' },
       { id: 'unknown', label: 'I do not track this' },
     ]
     const wearableOptions: Array<Option & { id: WearableBrand }> = [
-      { id: 'none', label: 'No wearable' },
-      { id: 'apple', label: 'Apple Watch / Health' },
-      { id: 'fitbit', label: 'Fitbit' },
+      { id: 'apple', label: 'Apple Watch or Health app' },
       { id: 'garmin', label: 'Garmin' },
-      { id: 'other', label: 'Another device' },
+      { id: 'fitbit', label: 'Fitbit' },
+      { id: 'other', label: 'A different device' },
+      { id: 'none', label: 'I do not use one' },
       { id: 'unknown', label: 'Not sure' },
     ]
     return (
-      <Frame {...frameProps} chapter="Daily wellbeing" onSkip={next}>
+      <Frame {...frameProps} chapter="Your day" onSkip={next}>
         <QuestionIntro
           eyebrow="Optional movement context"
           title="What does a typical day feel like?"
@@ -1490,7 +1482,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   if (current === 'biometrics') {
     return (
-      <Frame {...frameProps} chapter="Optional measurements" onSkip={next}>
+      <Frame {...frameProps} chapter="Your body" onSkip={next}>
         <QuestionIntro
           eyebrow="Your choice"
           title="Would you like to add body measurements?"
@@ -1518,14 +1510,14 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   if (current === 'sleep') {
     return (
-      <Frame {...frameProps} chapter="Sleep" onSkip={next}>
+      <Frame {...frameProps} chapter="Your day" onSkip={next}>
         <div className="ob-night-map">
           <Moonseed mood="resting" />
           <span className="ob-night-path" />
           <i>✦</i><i>✦</i><i>✦</i>
         </div>
         <QuestionIntro
-          eyebrow="Your final wellbeing chapter"
+          eyebrow="Optional sleep goals"
           title="What would make sleep feel better?"
           body={`You said sleep impact is “${choiceLabel(draft.sleepImpact)}.” Choose any goals worth checking in on.`}
         />
@@ -1534,7 +1526,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             <OptionCard key={option.id} option={option} selected={draft.sleepGoals.includes(option.id)} onClick={() => toggle('sleepGoals', option.id)} />
           ))}
         </div>
-        <button className="cta" onClick={next}>Build my map</button>
+        <button className="cta" onClick={next}>Continue</button>
       </Frame>
     )
   }
@@ -1552,11 +1544,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       <Frame {...frameProps} chapter="Your map">
         <div className="ob-analysis-hero">
           <Moonseed mood="thinking" />
-          <span>Baseline assembled on this device</span>
+          <span>Your setup summary</span>
         </div>
         <QuestionIntro
-          eyebrow="Here is what your answers actually change"
-          title={`${firstName(draft.displayName) || 'Your'} setup is ready to learn.`}
+          eyebrow="What your answers change"
+          title={firstName(draft.displayName) ? `${firstName(draft.displayName)}, your setup is ready to learn.` : 'Your setup is ready to learn.'}
           body="No mystery score and no pretend diagnosis. Every active or paused feature has a reason."
         />
         <div className="ob-summary-list">
@@ -1581,7 +1573,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <span aria-hidden="true">i</span>
           <p>Conditions and baseline symptoms only tailor caution, logging, and education. They do not generate a condition result.</p>
         </div>
-        {/* On a phone the AI step is not part of onboarding (the publik gate asks later): the label says where the button goes (blind test L4). */}
+        {/* On a phone the AI step is not part of onboarding (AI is set up in Lunara AI): the label says where the button goes (blind test L4). */}
         <button className="cta" onClick={next}>{steps.includes('ai') ? 'Continue to optional AI' : 'Continue'}</button>
       </Frame>
     )
@@ -1629,27 +1621,20 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <div className="card ai-setup-card">
             <p className="microcopy"><strong>Lunara AI is ready.</strong></p>
             <PlanUseMeter usage={usageFromBalance(publikInstall.balanceMicros, publikInstall.claimState)} className="publik-balance" />
-            <p className="microcopy">{purchaseLinks ? PUBLIK_PLAN_SENTENCE : `${PUBLIK_PLAN_SENTENCE} ${NO_LINK_PLAN_TEXT}`}</p>
+            <p className="microcopy">{PUBLIK_PLAN_SENTENCE}</p>
             <p className="microcopy">{PUBLIK_DATA_PATH}</p>
-            {purchaseLinks && publikInstall.claimUrl && (
-              <button className="cta" onClick={() => void Browser.open({ url: publikInstall.claimUrl as string })}>
-                {publikLinkButtonLabel(publikInstall.claimState)}
-              </button>
-            )}
           </div>
         ) : provider === 'publik' ? (
           <div className="card ai-setup-card">
             <p className="microcopy"><strong>Lunara AI uses publik API.</strong></p>
             <p className="microcopy">
               <strong>Plan.</strong> {PUBLIK_PLAN_SENTENCE}
-              {purchaseLinks ? '' : ` ${NO_LINK_PLAN_TEXT}`}
             </p>
             <p className="microcopy">
               <strong>Where your messages go.</strong> {PUBLIK_DATA_PATH}
             </p>
             <p className="microcopy">
-              By continuing you agree to the{' '}
-              {purchaseLinks ? <a href="https://publikhq.com/developers#why" target="_blank" rel="noreferrer">publik API terms</a> : 'publik API terms'}.
+              By continuing you agree to the publik API terms.
               You can switch to your own key at any time in AI settings.
             </p>
             {publikError && <p className="microcopy" role="alert">{publikError}</p>}
@@ -1743,8 +1728,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           Lunara will start uncertain, show why, and learn from complete check-ins and real cycle history.
         </p>
         <div className="ob-commitment">
-          <strong>I’ll use estimates as context—not contraception or diagnosis.</strong>
-          <span>Predictions can be wrong, especially with irregular cycles, hormonal contraception, postpartum changes, or limited data.</span>
+          <strong>Estimates can be wrong.</strong>
+          <span>This is more likely with irregular cycles, hormonal contraception, a recent birth, or little data. Lunara is not birth control and does not diagnose.</span>
         </div>
         {saveError && <p className="error-text">{saveError}</p>}
       </div>
