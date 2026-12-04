@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Opencycle icon, variant 2 ("phase ring"): four arcs in Opencycle's phase colours
+     (rose, coral, teal, plum) on the app's paper colour, open at the top right.
+     Not wired into the app. To use it, copy it over opencycle-app-icon.svg and run render-icons.py. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#FFF8FA"/>
+  <g fill="none" stroke-width="9" stroke-linecap="round" transform="translate(160 160) scale(11)">
+    <path d="M54 32A22 22 0 0 1 47.56 47.56" stroke="#D64B68"/>
+    <path d="M37.69 53.25A22 22 0 0 1 21 51.05" stroke="#F28B75"/>
+    <path d="M12.95 43A22 22 0 0 1 10.75 26.31" stroke="#2F8584"/>
+    <path d="M16.44 16.44A22 22 0 0 1 32 10" stroke="#856F9D"/>
+  </g>
+</svg>

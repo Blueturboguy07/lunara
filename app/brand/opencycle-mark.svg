@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Opencycle mark: an open ring (a cycle that is not closed). The gap is at the top right.
+     Ring: centre 32,32, radius 22, stroke 9, round caps, 300 degrees. Keep in sync with
+     app/src/components/LunaraMark.tsx (OPENCYCLE_RING_PATH) and app/brand/render-icons.py. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path d="M53.25 26.31A22 22 0 1 1 37.69 10.75" fill="none" stroke="#D64B68" stroke-width="9" stroke-linecap="round"/>
+</svg>

@@ -1,8 +1,13 @@
 import '../styles/brand.css'
 import { APP_NAME } from '../lib/appName'
 
-export const LUNARA_CRESCENT_PATH =
-  'M49.2 5.8C39.1 9.4 31.9 19.1 31.9 30.5c0 12.3 8.7 22.6 20.3 25A28.8 28.8 0 0 1 32 63C14.9 63 1 49.1 1 32S14.9 1 32 1c6.3 0 12.2 1.9 17.2 4.8Z'
+/**
+ * Opencycle's open ring: centre 32,32, radius 22, 300 degrees, the gap at the top right.
+ * The same path as app/brand/opencycle-mark.svg (the source of the app icon and the
+ * splash screens, rendered by app/brand/render-icons.py). No moon.
+ */
+export const OPENCYCLE_RING_PATH = 'M53.25 26.31A22 22 0 1 1 37.69 10.75'
+export const OPENCYCLE_RING_STROKE = 9
 
 interface LunaraMarkProps {
   className?: string
@@ -12,7 +17,8 @@ interface LunaraMarkProps {
 }
 
 /**
- * The canonical Lunara brand mark.
+ * The canonical Opencycle brand mark. The component keeps its old name (and the
+ * lunara-crescent class) so that no screen or style has to change with it.
  *
  * Keep the geometry in sync with the source SVGs under app/brand when native
  * launcher or splash assets are regenerated.
@@ -35,7 +41,13 @@ export function LunaraMark({
       aria-hidden={decorative || undefined}
       aria-label={decorative ? undefined : label}
     >
-      <path d={LUNARA_CRESCENT_PATH} fill="currentColor" />
+      <path
+        d={OPENCYCLE_RING_PATH}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={OPENCYCLE_RING_STROKE}
+        strokeLinecap="round"
+      />
     </svg>
   )
 }
