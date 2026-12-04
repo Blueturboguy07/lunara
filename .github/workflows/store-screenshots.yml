@@ -1,0 +1,266 @@
+# App Store screenshots of Opencycle, made in the iOS Simulator on a GitHub macOS runner.
+#
+# Run it by hand (Actions > Store screenshots > Run workflow). It never uploads anything to
+# App Store Connect; the result is the artifact "opencycle-store-screenshots" (PNG files).
+#
+#   1. The app: a simulator build with the App Store flags, the required sign-in gate and the
+#      publik test hooks (the same build as the "ios-sim-app" artifact of mobile-test-builds.yml).
+#      app_run_id set: the "ios-sim-app" artifact of that run is used and nothing is built.
+#   2. A fake publik on this runner (.github/scripts/fake-publik.mjs) answers the sign-in, so no
+#      real publik account and no real AI provider is used. PUBLIK_TEST_SIGN_IN presses
+#      "Sign in with publik" by itself.
+#   3. Maestro (.github/screenshots/store-screens.yaml) fills in onboarding, logs a demo period
+#      last week and a check-in today, and takes one screenshot per screen at the simulator's
+#      own size: iPhone 16 Pro Max = 1320 x 2868, the App Store 6.9-inch size. The status bar
+#      shows 9:41, full signal and a full battery.
+#
+# The job fails when a screenshot does not have the size of the 6.9-inch display.
+
+name: Store screenshots
+
+on:
+  # A change to the flow or to this file on the rename branch runs it once with the defaults.
+  push:
+    branches: [opencycle-rename]
+    paths: [".github/workflows/store-screenshots.yml", ".github/screenshots/**"]
+  workflow_dispatch:
+    inputs:
+      app_run_id:
+        description: "Use the ios-sim-app artifact of this run (Mobile test builds or Store screenshots). Empty = build the app here."
+        type: string
+        default: ""
+      device:
+        description: "Simulator. iPhone 16 Pro Max gives the 6.9-inch size (1320 x 2868)."
+        type: string
+        default: "iPhone 16 Pro Max"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: store-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # A build machine is not a user (publikhq.com/skills/telemetry.md section 6).
+  DO_NOT_TRACK: "1"
+  MAESTRO_CLI_NO_ANALYTICS: "1"
+  MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000" # ms; a fresh runner starts the XCTest driver slowly
+  BUNDLE: app.lunara.mobile
+
+jobs:
+  screenshots:
+    name: Store screenshots (${{ inputs.device || 'iPhone 16 Pro Max' }})
+    runs-on: macos-15
+    timeout-minutes: 80
+    steps:
+      - name: Check the inputs
+        env:
+          APP_RUN_ID: ${{ inputs.app_run_id }}
+          DEVICE: ${{ inputs.device || 'iPhone 16 Pro Max' }}
+        run: |
+          set -euo pipefail
+          [ -z "$APP_RUN_ID" ] || [[ "$APP_RUN_ID" =~ ^[0-9]{1,15}$ ]] || { echo "::error::app_run_id must be a run number or empty."; exit 1; }
+          [[ "$DEVICE" =~ ^iPhone[A-Za-z0-9\ ]{1,40}$ ]] || { echo "::error::device must be an iPhone name, for example iPhone 16 Pro Max."; exit 1; }
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          echo "SHOTS=$RUNNER_TEMP/shots" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/shots"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4.2.2
+
+      # ---- Build the app (no app_run_id) ---------------------------------------------------
+      - name: Check the PUBLIK_APP_TOKEN secret
+        if: inputs.app_run_id == ''
+        env:
+          PUBLIK_APP_TOKEN: ${{ secrets.PUBLIK_APP_TOKEN }}
+        run: |
+          if [ -z "$PUBLIK_APP_TOKEN" ]; then
+            echo "::error::The PUBLIK_APP_TOKEN secret is empty. Add it in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Set up pnpm
+        if: inputs.app_run_id == ''
+        uses: pnpm/action-setup@v4.1.0
+        with:
+          version: "12.8.1"
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: "22"
+          cache: ${{ inputs.app_run_id == '' && 'pnpm' || '' }}
+
+      - name: Install dependencies
+        if: inputs.app_run_id == ''
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web bundle (native mode, App Store build, gate required, test hooks)
+        if: inputs.app_run_id == ''
+        working-directory: app
+        env:
+          VITE_PUBLIK_APP_TOKEN: ${{ secrets.PUBLIK_APP_TOKEN }}
+          PUBLIK_GATE_MODE: required
+          APP_STORE_BUILD: "1"
+          PUBLIK_TEST_HOOKS: "1"
+        run: |
+          pnpm build:native
+          npx cap sync ios
+
+      - name: Build arm64 simulator app (test hooks)
+        if: inputs.app_run_id == ''
+        working-directory: app/ios/App
+        run: |
+          xcodebuild -version
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            PUBLIK_TEST_HOOKS=YES \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -quiet build
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/Opencycle-iphonesimulator-arm64-required.zip"
+
+      - name: Upload the simulator app (for a later run with app_run_id)
+        if: inputs.app_run_id == ''
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ios-sim-app
+          path: ${{ runner.temp }}/Opencycle-iphonesimulator-arm64-required.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      # ---- Or reuse the app of an earlier run -----------------------------------------------
+      - name: Download the simulator app of run ${{ inputs.app_run_id }}
+        if: inputs.app_run_id != ''
+        uses: actions/download-artifact@v4.1.8
+        with:
+          name: ios-sim-app
+          run-id: ${{ inputs.app_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/reuse
+
+      - name: Unpack the simulator app
+        if: inputs.app_run_id != ''
+        run: |
+          set -euo pipefail
+          ZIP=$(ls "$RUNNER_TEMP"/reuse/*.zip | head -n 1)
+          ditto -x -k "$ZIP" "$RUNNER_TEMP/reuse/app"
+          APP=$(ls -d "$RUNNER_TEMP"/reuse/app/*.app | head -n 1)
+          echo "APP=$APP" >> "$GITHUB_ENV"
+
+      - name: Show the app
+        run: |
+          echo "Display name: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist")"
+          echo "Version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist") ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist"))"
+          grep -q '"testHooks":true' "$APP/public/lunara-build.json" || { echo "::error::This app has no test hooks: it cannot use the fake publik."; exit 1; }
+
+      # ---- Simulator, fake publik, Maestro -----------------------------------------------------
+      - name: Boot the simulator
+        run: |
+          set -euo pipefail
+          read -r UDID NAME < <(python3 -c '
+          import json, os, re, subprocess, sys
+          want = os.environ["DEVICE"]
+          def sim(*a):
+              return json.loads(subprocess.run(["xcrun", "simctl", "list", *a, "-j"], capture_output=True, text=True, check=True).stdout)
+          devs = sim("devices", "available")["devices"]
+          def ver(rt):
+              return [int(x) for x in re.findall(r"\d+", rt.rsplit(".", 1)[-1])]
+          for rt in sorted((r for r in devs if ".iOS-" in r), key=ver, reverse=True):
+              for d in devs[rt]:
+                  if d["name"] == want:
+                      print(d["udid"], want + " (" + rt.rsplit(".", 1)[-1] + ")")
+                      sys.exit(0)
+          dt = next((t["identifier"] for t in sim("devicetypes")["devicetypes"] if t["name"] == want), None)
+          rts = [r for r in sim("runtimes")["runtimes"] if r.get("platform") == "iOS" and r.get("isAvailable")]
+          if not dt or not rts:
+              sys.exit(1)
+          rt = sorted(rts, key=lambda r: [int(x) for x in re.findall(r"\d+", r["version"])])[-1]
+          udid = subprocess.run(["xcrun", "simctl", "create", want, dt, rt["identifier"]], capture_output=True, text=True, check=True).stdout.strip()
+          print(udid, want + " (iOS-" + rt["version"] + ", created)")') || { echo "::error::No simulator named '$DEVICE'."; exit 1; }
+          echo "Simulator: $NAME"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl ui "$UDID" appearance light || true
+          xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --operatorName "" --batteryState charged --batteryLevel 100
+
+      - name: Get the UI driver (Maestro 2.10.0)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.10.0/maestro.zip
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          rm -f "$RUNNER_TEMP/maestro.zip"
+          echo "MAESTRO=$RUNNER_TEMP/maestro/bin/maestro" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/maestro/bin/maestro" --version
+
+      - name: Install the app and start the fake publik
+        run: |
+          set -euo pipefail
+          xcrun simctl install "$UDID" "$APP"
+          # The app reads these launch values from its environment (test builds only).
+          xcrun simctl spawn "$UDID" launchctl setenv PUBLIK_API_BASE_URL http://localhost:8787/api/v1
+          xcrun simctl spawn "$UDID" launchctl setenv PUBLIK_TEST_SIGN_IN 1
+          xcrun simctl spawn "$UDID" launchctl setenv DO_NOT_TRACK 1
+          SIGN_IN_AFTER_MS=1500 nohup node .github/scripts/fake-publik.mjs > "$SHOTS/fake-publik.log" 2>&1 &
+          for _ in $(seq 1 40); do
+            if curl -s -o /dev/null http://localhost:8787/health; then break; fi
+            sleep 0.25
+          done
+          curl -sf http://localhost:8787/health > /dev/null
+          echo "The fake publik answers on port 8787."
+
+      - name: Take the screenshots
+        working-directory: ${{ env.SHOTS }}
+        run: |
+          set -euo pipefail
+          FLOW="$GITHUB_WORKSPACE/.github/screenshots/store-screens.yaml"
+          if ! "$MAESTRO" --udid "$UDID" test "$FLOW" --debug-output "$SHOTS/debug" > "$SHOTS/maestro.log" 2>&1; then
+            echo "::error::The screenshot flow failed. The last lines of the Maestro log:"
+            tail -n 60 "$SHOTS/maestro.log"
+            xcrun simctl io "$UDID" screenshot "$SHOTS/failure-screen.png" || true
+            exit 1
+          fi
+          tail -n 40 "$SHOTS/maestro.log"
+
+      - name: Collect and check the screenshots (1320 x 2868)
+        run: |
+          set -euo pipefail
+          mkdir -p "$SHOTS/final"
+          find "$SHOTS" "$GITHUB_WORKSPACE/.github/screenshots" "$HOME/.maestro" -name '0[0-9]-*.png' -not -path "$SHOTS/final/*" 2>/dev/null |
+            while IFS= read -r f; do cp "$f" "$SHOTS/final/"; done
+          ls "$SHOTS/final"/*.png > /dev/null
+          bad=0
+          for f in "$SHOTS/final"/*.png; do
+            w=$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}')
+            h=$(sips -g pixelHeight "$f" | awk '/pixelHeight/{print $2}')
+            echo "$(basename "$f"): ${w} x ${h}"
+            if [ "$w" != 1320 ] || [ "$h" != 2868 ]; then bad=1; fi
+          done
+          [ "$bad" = 0 ] || { echo "::error::A screenshot is not 1320 x 2868 (the App Store 6.9-inch size)."; exit 1; }
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: opencycle-store-screenshots
+          path: |
+            ${{ env.SHOTS }}/final
+            ${{ env.SHOTS }}/failure-screen.png
+            ${{ env.SHOTS }}/maestro.log
+            ${{ env.SHOTS }}/fake-publik.log
+            ${{ env.SHOTS }}/debug
+          if-no-files-found: warn
+          retention-days: 30
