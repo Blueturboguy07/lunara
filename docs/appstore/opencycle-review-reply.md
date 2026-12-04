@@ -23,7 +23,7 @@ GUIDELINE 4.3(a)
 We agree that the old name and icon were too close to other apps: several period trackers on the App Store use the name "Lunara" and a moon icon. We changed:
 - Name: the app is now "Opencycle", with the subtitle "Open-source period tracker". The name under the icon is also "Opencycle".
 - Icon: a new mark, an open ring. There is no moon in the icon or in the app.
-- Screenshots: new screenshots of version 0.2.9 that show Opencycle's own screens: the privacy step of onboarding, the Today screen with its estimate, the AI agreement screen that lists what a message sends, the daily check-in, and the privacy settings.
+- Screenshots: new screenshots of version 0.2.9 that show Opencycle's own screens: the privacy step of onboarding, the Today screen with its estimate, the AI agreement screen that lists what a message sends, the daily check-in, and the settings with the open-source notice and account deletion.
 - Description, promotional text and keywords: new text.
 
 What makes Opencycle different:

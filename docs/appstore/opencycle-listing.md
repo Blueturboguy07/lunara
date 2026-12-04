@@ -108,16 +108,21 @@ search results):
 
 1. `01-privacy.png`: the onboarding privacy step, "Your data stays on this phone unless you
    turn on AI chat or encrypted backup.", with Local / Off / Ask first.
-2. `02-today.png`: Today with the cycle ring, the estimate and the logged period days.
-3. `04-ai-agreement.png`: "AI chat is optional", the list of what a message sends.
-4. `03-log-sheet.png`: the daily check-in with Opencycle's own tracker words.
-5. `05-settings-privacy.png`: PIN and Face ID lock, export, encrypted backup.
+2. `02-today.png`: Today, "Estimated ovulation in about 3 days" in the fertile window, and
+   "Next period estimated in 17 days".
+3. `04-ai-agreement.png`: "AI chat is optional": what a message sends, where it goes, and the
+   switches for each part of the summary.
+4. `03-log-sheet.png`: the daily check-in with flow and symptoms (Cramps and Bloating picked).
+5. `06-settings-open-source.png`: "Count my use", "Sign out", "Delete all data", "Delete
+   account" and "Opencycle is open source (AGPL-3.0)".
 
-Extra choices: `00-welcome.png` ("Meet Opencycle"), `06-settings-open-source.png` ("Opencycle
-is open source (AGPL-3.0)"), `07-calendar.png`, `08-trends.png`.
+Extra choices: `00-welcome.png` ("Meet Opencycle", the open ring), `05-settings-privacy.png`
+(goals and PIN lock; the simulator shows "Biometric unlock: Unavailable", so do not use it),
+`07-calendar.png` (December: fertile window, predicted ovulation and predicted period),
+`08-trends.png`.
 
-The demo data in the screenshots is made by the flow: a period logged last week and a
-check-in today. The AI screenshot uses a placeholder key; nothing is sent to a provider.
+The demo data in the screenshots is made by the flow: a period logged on Monday to Wednesday
+of last week and a check-in today. The dates in the screenshots are the dates of the run. The AI screenshot uses a placeholder key; nothing is sent to a provider.
 
 ## App information that stays the same
 

@@ -199,11 +199,8 @@ name: Opencycle store screenshots
 - tapOn: "Open calendar"
 - waitForAnimationToEnd
 - takeScreenshot: 07-calendar
-- tapOn:
-    text: "Close"
-    optional: true
-- tapOn:
-    text: "Trends"
-    optional: true
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn: "Trends"
 - waitForAnimationToEnd
 - takeScreenshot: 08-trends
