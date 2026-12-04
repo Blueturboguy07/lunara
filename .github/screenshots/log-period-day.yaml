@@ -9,9 +9,11 @@ appId: app.lunara.mobile
     leftOf: "Intimacy"
 - waitForAnimationToEnd
 - tapOn: "${FLOW}"
+# The save button is the last item of the sheet, under every tracker section.
 - scrollUntilVisible:
-    element: "Save check-in"
+    element: "Save.*check-in"
     direction: DOWN
-    timeout: 20000
-- tapOn: "Save check-in"
+    speed: 90
+    timeout: 120000
+- tapOn: "Save.*check-in"
 - waitForAnimationToEnd

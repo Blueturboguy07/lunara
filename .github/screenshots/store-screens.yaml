@@ -132,10 +132,11 @@ name: Opencycle store screenshots
 - waitForAnimationToEnd
 - takeScreenshot: 03-log-sheet
 - scrollUntilVisible:
-    element: "Save check-in"
+    element: "Save.*check-in"
     direction: DOWN
-    timeout: 20000
-- tapOn: "Save check-in"
+    speed: 90
+    timeout: 120000
+- tapOn: "Save.*check-in"
 - waitForAnimationToEnd
 
 # Opencycle AI: the agreement screen that lists what a message sends (own key; placeholder only).

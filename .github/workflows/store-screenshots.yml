@@ -232,6 +232,7 @@ jobs:
           tail -n 40 "$SHOTS/maestro.log"
 
       - name: Collect and check the screenshots (1320 x 2868)
+        if: always() # after a failed flow, keep the screenshots taken before the failure
         run: |
           set -euo pipefail
           mkdir -p "$SHOTS/final"
@@ -257,7 +258,17 @@ jobs:
             ${{ env.SHOTS }}/failure-screen.png
             ${{ env.SHOTS }}/maestro.log
             ${{ env.SHOTS }}/fake-publik.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload the Maestro debug output
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: opencycle-screenshot-debug
+          path: |
             ${{ env.SHOTS }}/debug
+            !${{ env.SHOTS }}/debug/**/device-simulator.log
           if-no-files-found: warn
           include-hidden-files: true # Maestro writes its debug output under .maestro
-          retention-days: 30
+          retention-days: 14
