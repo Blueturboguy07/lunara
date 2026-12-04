@@ -19,10 +19,6 @@
 name: Store screenshots
 
 on:
-  # A change to the flow or to this file on the rename branch runs it once with the defaults.
-  push:
-    branches: [opencycle-rename]
-    paths: [".github/workflows/store-screenshots.yml", ".github/screenshots/**"]
   workflow_dispatch:
     inputs:
       app_run_id:
@@ -263,4 +259,5 @@ jobs:
             ${{ env.SHOTS }}/fake-publik.log
             ${{ env.SHOTS }}/debug
           if-no-files-found: warn
+          include-hidden-files: true # Maestro writes its debug output under .maestro
           retention-days: 30

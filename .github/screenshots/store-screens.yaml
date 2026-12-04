@@ -27,7 +27,9 @@ name: Opencycle store screenshots
 - tapOn: "Continue"
 - tapOn: "Birth year"
 - inputText: "1994"
-- hideKeyboard
+- tapOn:
+    text: "Done"
+    optional: true
 - tapOn: "Continue"
 - extendedWaitUntil:
     visible: "Store my selected health information locally.*"
@@ -151,7 +153,9 @@ name: Opencycle store screenshots
 - tapOn: "Anthropic"
 - tapOn: "Anthropic API key"
 - inputText: "sk-ant-api03-store-screenshot-placeholder"
-- hideKeyboard
+- tapOn:
+    text: "Done"
+    optional: true
 - scrollUntilVisible:
     element: "Save connection"
     direction: DOWN
