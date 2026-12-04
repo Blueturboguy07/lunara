@@ -371,7 +371,7 @@ describe('publik endpoint from the install response (CONTRACT §1 base_url, §2 
   })
 })
 
-describe('adult gate (Lunara knows only the birth year)', () => {
+describe('adult gate (Opencycle knows only the birth year)', () => {
   const now = new Date('2026-09-19T12:00:00')
   it('is true when 19 or more years passed since the birth year; false below, unset or malformed', () => {
     expect(isAdultBirthYear('2007', now)).toBe(true) // 18 or 19 today

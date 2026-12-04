@@ -110,7 +110,7 @@ export const PUBLIK_LINK_STARTER_MICROS = 50_000
 
 /** How Lunara AI is paid for, in words with no amount of money. */
 export const PUBLIK_PLAN_SENTENCE =
-  'Lunara AI uses your publik plan. Lunara shows how much of the plan limit you used, as a percent, and when it resets.'
+  'Opencycle AI uses your publik plan. Opencycle shows how much of the plan limit you used, as a percent, and when it resets.'
 
 /**
  * The words when publik AI cannot answer for want of AI use (402, a plan limit): neutral, with no

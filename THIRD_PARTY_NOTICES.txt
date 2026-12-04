@@ -1,6 +1,6 @@
-Third-party notices for Lunara
+Third-party notices for Opencycle
 
-Lunara's cycle forecast (app/src/engine/cycle.ts) began as a port of code from the Mensinator project.
+Opencycle's cycle forecast (app/src/engine/cycle.ts) began as a port of code from the Mensinator project.
 Mensinator is published under the MIT License. Its notice follows.
 
 MIT License

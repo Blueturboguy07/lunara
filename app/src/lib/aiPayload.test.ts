@@ -85,7 +85,7 @@ describe('makeAiPayload: anonymized entirely', () => {
     expect(relativeDay('2026-03-13', '2026-03-10')).toBe('in 3 days')
   })
 
-  it('free text from the tracker never goes: no notes, and only values from Lunara’s lists', () => {
+  it('free text from the tracker never goes: no notes, and only values from Opencycle’s lists', () => {
     const summary = summaryOf(makeAiPayload({ messages: question, consent: everything, tracker }))
     expect(summary.symptomsAndMood).toEqual([
       { when: '2 days ago', cycleDay: 17, symptoms: ['Cramps'], moods: ['Calm'], events: ['Pill taken'] },

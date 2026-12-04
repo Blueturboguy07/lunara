@@ -37,7 +37,7 @@ vi.mock('../lib/publik', () => ({
   onPublikSignOut: () => () => undefined,
   openWithoutWall: async () => undefined,
   problemText: (error: unknown) =>
-    error instanceof Error && error.name === 'AbortError' ? 'Lunara could not read its data on this phone. Tap Retry.' : undefined,
+    error instanceof Error && error.name === 'AbortError' ? 'Opencycle could not read its data on this phone. Tap Retry.' : undefined,
   signInOnDemand: async () => null,
   testLine: () => undefined,
 }))
@@ -64,7 +64,7 @@ describe('the wall never freezes', () => {
       return 'retry'
     })
     expect(result).toMatchObject({ key: 'pk_live_x' })
-    expect(shown).toEqual([{ id: 'unreachable', body: 'Lunara could not read its data on this phone. Tap Retry.' }])
+    expect(shown).toEqual([{ id: 'unreachable', body: 'Opencycle could not read its data on this phone. Tap Retry.' }])
     expect(JSON.stringify(shown)).not.toContain('Transaction aborted')
     expect(gate.calls).toBe(2)
   })
@@ -112,7 +112,7 @@ describe('Sign in with publik: the frame inside the app', () => {
     expect(_signInFrameForTests()).toBeNull()
   })
 
-  it('no plan step after the wall: the app does not open Lunara AI or the key entry by itself', async () => {
+  it('no plan step after the wall: the app does not open Opencycle AI or the key entry by itself', async () => {
     await passWall(async () => 'retry')
     expect(useApp.getState()).toMatchObject({ assistantOpen: false, aiKeyEntry: false })
   })

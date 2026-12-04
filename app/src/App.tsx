@@ -112,7 +112,7 @@ export default function App() {
   }, [setLocked])
 
 
-  if (!ready) return <div className="page page-loading" role="status" aria-label="Loading Lunara" />
+  if (!ready) return <div className="page page-loading" role="status" aria-label="Loading Opencycle" />
   if (!onboarded)
     return (
       <Onboarding

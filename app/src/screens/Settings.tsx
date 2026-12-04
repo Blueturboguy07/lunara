@@ -456,7 +456,7 @@ export function Settings() {
     }
     setCapabilityBusy(true)
     try {
-      const result = await authenticateWithBiometrics('Confirm biometric unlock for Lunara')
+      const result = await authenticateWithBiometrics('Confirm biometric unlock for Opencycle')
       if (!result.authenticated) {
         setStatus('Biometric confirmation was cancelled.')
         return
@@ -572,7 +572,7 @@ export function Settings() {
     }
   }
 
-  const signInAgainText = 'Sign in again from Settings > publik or from Lunara AI.'
+  const signInAgainText = 'Sign in again from Settings > publik or from Opencycle AI.'
 
   /**
    * Every disconnect path: the phone forgets publik first, then tells publik
@@ -628,17 +628,17 @@ export function Settings() {
   async function deleteAccount() {
     if (
       !confirm(
-        'Delete your publik account?\n\nThis deletes the publik account for ALL publik apps, not only Lunara. Lunara signs this phone out and deletes its publik data here. Then publikhq.com opens, where you confirm the deletion.',
+        'Delete your publik account?\n\nThis deletes the publik account for ALL publik apps, not only Opencycle. Opencycle signs this phone out and deletes its publik data here. Then publikhq.com opens, where you confirm the deletion.',
       )
     )
       return
     const alsoCycleData = confirm(
-      'Also delete your cycle data on this phone?\n\nOK deletes all Lunara logs, notes, settings, the widget and the reminders on this phone. Cancel keeps them.',
+      'Also delete your cycle data on this phone?\n\nOK deletes all Opencycle logs, notes, settings, the widget and the reminders on this phone. Cancel keeps them.',
     )
     // With the cycle data, Lunara starts again when the browser closes; without it, required mode shows the sign-in screen at once.
     const done = await signOutWith(
       () => deletePublikDataOnThisPhone(undefined, { returnToGate: !alsoCycleData }),
-      'Lunara deleted its publik data on this phone. Finish the account deletion on publikhq.com.',
+      'Opencycle deleted its publik data on this phone. Finish the account deletion on publikhq.com.',
     )
     if (!done) return
     if (alsoCycleData) {
@@ -672,8 +672,8 @@ export function Settings() {
     setUsageOn(await usageCountingOn())
     setStatus(
       next
-        ? 'Usage counting is on. After you sign in, Lunara tries to tell publik when the app opens and that it is still open.'
-        : 'Usage counting is off. Lunara sends publik no usage events.',
+        ? 'Usage counting is on. After you sign in, Opencycle tries to tell publik when the app opens and that it is still open.'
+        : 'Usage counting is off. Opencycle sends publik no usage events.',
     )
   }
 
@@ -696,7 +696,7 @@ export function Settings() {
   }
 
   async function enableBackup() {
-    const endpoint = prompt('Backup relay URL (your deployed Lunara backup Worker):', s!.endpoint)
+    const endpoint = prompt('Backup relay URL (your deployed Opencycle backup Worker):', s!.endpoint)
     if (!endpoint) return
     let code = s!.recoveryCode
     if (!code) {
@@ -828,9 +828,9 @@ export function Settings() {
   }
 
   async function wipe() {
-    if (!confirm('Delete ALL Lunara data on this device? This cannot be undone.')) return
+    if (!confirm('Delete ALL Opencycle data on this device? This cannot be undone.')) return
     setPublikBusy(true)
-    setStatus('Deleting all Lunara data on this phone…')
+    setStatus('Deleting all Opencycle data on this phone…')
     // Sign out of publik too (the key is revoked, so a wiped phone leaves no live key). Lunara restarts below.
     await disconnectPublik(undefined, { returnToGate: false }).catch(() => undefined)
     await clearPhoneDataOutsideTheDatabase()
@@ -1029,7 +1029,7 @@ export function Settings() {
             </span>
           </div>
           <p className="muted" style={{ padding: '8px 0' }}>
-            Health imports are read-only, permission-scoped, and copied into your local Lunara
+            Health imports are read-only, permission-scoped, and copied into your local Opencycle
             timeline. Manual entries are never silently replaced, and nothing is uploaded by this
             step.
           </p>
@@ -1243,7 +1243,7 @@ export function Settings() {
       {s.adult && (
         <Section title="AI assistant">
           <button className="setting-row" onClick={() => setAssistantOpen(true)}>
-            <span>Open Lunara AI</span>
+            <span>Open Opencycle AI</span>
             <span className="muted">
               {aiProvider === 'publik'
                 ? hasPublik
@@ -1300,9 +1300,9 @@ export function Settings() {
           {signedIn
             ? 'You signed in with publik. '
             : optionalGate
-              ? 'Lunara works without an account. Sign in with publik to use Lunara AI. '
+              ? 'Opencycle works without an account. Sign in with publik to use Opencycle AI. '
               : ''}
-          Usage counting starts only after you sign in. When it is on, Lunara tries to send publik
+          Usage counting starts only after you sign in. When it is on, Opencycle tries to send publik
           only “app opened” and “still open”, with a random ID, the app version and the phone type.
           Usage counting never sends your logs, cycle dates or any other health data.
         </p>
@@ -1318,13 +1318,13 @@ export function Settings() {
           <span>›</span>
         </button>
         <p className="microcopy" style={{ padding: '4px 0 12px' }}>
-          Delete account deletes your publik account (for all publik apps) on publikhq.com. Lunara
+          Delete account deletes your publik account (for all publik apps) on publikhq.com. Opencycle
           first deletes its publik data on this phone and asks before it deletes any cycle data.
         </p>
       </Section>
 
       <p className="muted" style={{ textAlign: 'center', marginTop: 8, lineHeight: 1.5 }}>
-        Lunara is open source (AGPL-3.0). Not a medical
+        Opencycle is open source (AGPL-3.0). Not a medical
         device. Removing the app deletes its local history — keep an encrypted backup.
       </p>
       <details className="muted" style={{ marginTop: 4, lineHeight: 1.5 }}>

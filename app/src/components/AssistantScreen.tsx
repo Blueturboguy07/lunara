@@ -495,8 +495,8 @@ export function AssistantScreen() {
     setPublikCard(null)
     setNotice(
       gateMode() === 'optional'
-        ? 'publik API disconnected from this phone. Sign in again from Settings > publik or from Lunara AI.'
-        : 'publik API disconnected from this phone. Lunara asks you to sign in with publik the next time it opens.',
+        ? 'publik API disconnected from this phone. Sign in again from Settings > publik or from Opencycle AI.'
+        : 'publik API disconnected from this phone. Opencycle asks you to sign in with publik the next time it opens.',
     )
   }
 
@@ -670,7 +670,7 @@ export function AssistantScreen() {
       className="overlay assistant-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label="Lunara AI assistant"
+      aria-label="Opencycle AI assistant"
     >
       <header className="overlay-head assistant-head">
         <button className="back-btn" onClick={() => setAssistantOpen(false)} aria-label="Close">
@@ -680,7 +680,7 @@ export function AssistantScreen() {
           <LunaraMark decorative size={25} />
           <span>
             <span className="assistant-kicker">Private companion</span>
-            <h2>Lunara AI</h2>
+            <h2>Opencycle AI</h2>
           </span>
         </div>
         <button
@@ -705,7 +705,7 @@ export function AssistantScreen() {
       ) : chatAsk && !setupOpen ? (
         <div className="overlay-body assistant-setup assistant-health-consent" role="alertdialog" aria-labelledby="ai-chat-agreement-title">
           <section className="assistant-setup-intro">
-            <p className="eyebrow">Lunara AI</p>
+            <p className="eyebrow">Opencycle AI</p>
             <h3 id="ai-chat-agreement-title">{CHAT_AGREEMENT_TITLE}</h3>
             {chatAgreementBody(
               // publik: the provider list may arrive after the screen opened; show the newest one.
@@ -765,7 +765,7 @@ export function AssistantScreen() {
         <div className="overlay-body assistant-setup">
           <section className="assistant-setup-intro">
             <p className="eyebrow">publik API</p>
-            <h3>Lunara AI is ready</h3>
+            <h3>Opencycle AI is ready</h3>
             <PlanUseMeter usage={publikUsage ?? usageFromBalance(publikCard.balanceMicros, publikCard.claimState)} className="publik-balance" />
           </section>
           <section className="card ai-setup-card">
@@ -783,8 +783,8 @@ export function AssistantScreen() {
             <h3>Choose where answers come from</h3>
             <p>
               {publikHere
-                ? 'publik API needs no key. If you add your own key, Lunara keeps it on this phone and sends it only to that provider.'
-                : 'Lunara keeps your key on this phone and sends it only to that provider.'}
+                ? 'publik API needs no key. If you add your own key, Opencycle keeps it on this phone and sends it only to that provider.'
+                : 'Opencycle keeps your key on this phone and sends it only to that provider.'}
             </p>
             {publikBlocked && <p className="microcopy">{AI_NOT_AVAILABLE} You can use your own AI provider key.</p>}
             <div className="ai-provider-grid">
@@ -883,13 +883,13 @@ export function AssistantScreen() {
                 <details className="assistant-key-fallback">
                   <summary>Use your Claude subscription instead (CLI login)</summary>
                   <p className="microcopy">
-                    Lunara cannot run the <code>claude</code> command on a phone. Run this once
+                    Opencycle cannot run the <code>claude</code> command on a phone. Run this once
                     on a computer where you are signed in to Claude:
                   </p>
                   <pre className="cli-snippet"><code>claude setup-token</code></pre>
                   <p className="microcopy">
                     Paste the <code>{CLI_TOKEN_PREFIX}…</code> token it prints into the field
-                    above. Lunara sends it as an OAuth bearer credential, so answers are billed
+                    above. Opencycle sends it as an OAuth bearer credential, so answers are billed
                     to your Claude subscription rather than to API credits. The token expires —
                     rerun the command to refresh it.
                   </p>
@@ -1079,7 +1079,7 @@ export function AssistantScreen() {
               </div>
             ))}
             {busy && (
-              <div className="chat-bubble assistant typing" aria-label="Lunara is thinking">
+              <div className="chat-bubble assistant typing" aria-label="Opencycle is thinking">
                 <span className="chat-bubble-mark" aria-hidden="true">
                   <LunaraMark decorative size={14} />
                 </span>
@@ -1138,8 +1138,8 @@ export function AssistantScreen() {
             <textarea
               ref={composerInput}
               rows={1}
-              placeholder="Message Lunara…"
-              aria-label="Message Lunara"
+              placeholder="Message Opencycle…"
+              aria-label="Message Opencycle"
               enterKeyHint="send"
               value={input}
               onChange={(event) => setInput(event.target.value)}

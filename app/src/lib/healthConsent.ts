@@ -32,7 +32,7 @@ export const HEALTH_KINDS: Record<HealthKind, HealthKindText> = {
   },
   symptoms: {
     title: 'Symptoms and mood',
-    detail: `Symptoms, moods and events from Lunara’s lists, from up to ${AI_LIMITS.loggedDays} recent logged days, as “days ago”`,
+    detail: `Symptoms, moods and events from Opencycle’s lists, from up to ${AI_LIMITS.loggedDays} recent logged days, as “days ago”`,
   },
   fertility: {
     title: 'Fertility and intimacy',
@@ -42,7 +42,7 @@ export const HEALTH_KINDS: Record<HealthKind, HealthKindText> = {
 }
 
 /** What goes with every question. */
-export const CHAT_SENDS_EVERY_TIME = `With your question, Lunara sends the earlier messages of this chat: up to ${AI_LIMITS.chatMessages} messages, each cut at ${AI_LIMITS.messageChars.toLocaleString('en-US')} characters. That is the only free text it sends.`
+export const CHAT_SENDS_EVERY_TIME = `With your question, Opencycle sends the earlier messages of this chat: up to ${AI_LIMITS.chatMessages} messages, each cut at ${AI_LIMITS.messageChars.toLocaleString('en-US')} characters. That is the only free text it sends.`
 
 /** How the summary is made. */
 export const CHAT_SENDS_WITH_TICKED = 'The summary uses relative days, such as “cycle day 14” or “3 days ago”. Notes and other free text from the tracker are never sent. You can change the ticks later under Tracker context.'
@@ -52,7 +52,7 @@ export const CHAT_AGREEMENT_ACCEPT = 'Turn on AI chat'
 export const CHAT_AGREEMENT_DECLINE = 'Not now'
 /** publik API offline, and this phone never got the provider list: the agreement cannot name them yet (round 2, M5). */
 export const CONSENT_NEEDS_INTERNET =
-  'Connect to the internet to turn on AI chat. Lunara must first get the names of the AI providers that publik uses.'
+  'Connect to the internet to turn on AI chat. Opencycle must first get the names of the AI providers that publik uses.'
 
 export const DATA_STAYS_ON_PHONE = 'Your data stays on this phone unless you turn on AI chat or encrypted backup.'
 
@@ -104,14 +104,14 @@ function capitalized(text: string): string {
 export function chatAgreementBody(destination: HealthDestination): string[] {
   if (!destination.ownAccountWith) {
     return [
-      `To answer you, Lunara sends your question and an anonymized summary of your cycle data to publik (publikhq.com). publik sends it to ${publikProviderWords(destination.providers)}. It has no name, email or birth date.`,
+      `To answer you, Opencycle sends your question and an anonymized summary of your cycle data to publik (publikhq.com). publik sends it to ${publikProviderWords(destination.providers)}. It has no name, email or birth date.`,
       'publik does not store the content of your messages or answers, and does not use it for ads, analytics, training, or sale. It keeps billing records (model, token counts, cost) without content.',
       'The AI provider processes your message to answer it, under its own terms.',
     ]
   }
   // Your own key: publik is not on the path, so the publik sentences become this one.
   return [
-    `To answer you, Lunara sends your question and an anonymized summary of your cycle data to ${destination.name}. It has no name, email or birth date.`,
+    `To answer you, Opencycle sends your question and an anonymized summary of your cycle data to ${destination.name}. It has no name, email or birth date.`,
     ownKeyDataPath(destination),
     `${capitalized(destination.name)} processes your message to answer it, under its own terms.`,
   ]

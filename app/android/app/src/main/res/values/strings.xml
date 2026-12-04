@@ -1,11 +1,11 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <!-- The app name (src/lib/appName.ts): Settings > Apps, permission dialogs. -->
-    <string name="app_name">publik Lunara</string>
+    <string name="app_name">Opencycle</string>
     <!-- The short home-screen name: the launcher label and the widget title. -->
-    <string name="title_activity_main">Lunara</string>
+    <string name="title_activity_main">Opencycle</string>
     <string name="package_name">app.lunara.mobile</string>
     <string name="custom_url_scheme">app.lunara.mobile</string>
-    <string name="widget_name">Lunara cycle</string>
-    <string name="widget_description">A private glance at your current Lunara cycle snapshot</string>
+    <string name="widget_name">Opencycle cycle</string>
+    <string name="widget_description">A private glance at your current Opencycle cycle snapshot</string>
 </resources>

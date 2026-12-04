@@ -21,13 +21,13 @@ import { addDays, type ISODate } from '../engine/cycle'
 /** Added to the system prompt. It has no calendar date and no month name. */
 export const DATE_RULES = `Dates:
 - You do not know today's date. Never write a calendar date, a month name, a weekday name or a year.
-- Write each point in time relative to today with these exact forms, which Lunara replaces with the person's local dates: [[day:+18]] for one day (18 days from today), [[day:0]] for today, [[day:-3]] for 3 days ago, and [[range:+13..+23]] for a span of days (13 to 23 days from today).
+- Write each point in time relative to today with these exact forms, which Opencycle replaces with the person's local dates: [[day:+18]] for one day (18 days from today), [[day:0]] for today, [[day:-3]] for 3 days ago, and [[range:+13..+23]] for a span of days (13 to 23 days from today).
 - For a length of time, write a number of days or weeks, for example "about 5 days".`
 
 export const DATE_LEFT_OUT = '[date left out]'
 
 export const DATES_LEFT_OUT_NOTE =
-  'Lunara AI does not know today’s date, so Lunara left out the dates that it guessed. Your dates are on Today and in the Calendar.'
+  'Opencycle AI does not know today’s date, so Opencycle left out the dates that it guessed. Your dates are on Today and in the Calendar.'
 
 const MAX_OFFSET = 3660
 
@@ -105,14 +105,14 @@ export function renderAnswerDates(answer: string, today: ISODate, locale?: strin
     .replace(RANGE_PLACEHOLDER, (_all, a: string, b: string) => {
       const first = offsetOf(a)
       const last = offsetOf(b)
-      if (first === null || last === null) return 'days that Lunara could not read'
+      if (first === null || last === null) return 'days that Opencycle could not read'
       const [from, to] = first <= last ? [first, last] : [last, first]
       if (from === to) return answerDate(addDays(today, from), today, locale)
       return `${answerDate(addDays(today, from), today, locale)} – ${answerDate(addDays(today, to), today, locale)}`
     })
     .replace(DAY_PLACEHOLDER, (_all, raw: string) => {
       const offset = offsetOf(raw)
-      return offset === null ? 'a day that Lunara could not read' : answerDate(addDays(today, offset), today, locale)
+      return offset === null ? 'a day that Opencycle could not read' : answerDate(addDays(today, offset), today, locale)
     })
 }
 

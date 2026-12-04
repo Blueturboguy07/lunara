@@ -167,7 +167,7 @@ async function askAnthropic(
   }
   if (kind === 'cli-token' && !claudeSubscriptionTokensAllowed()) {
     // A token saved by an earlier build is never sent from an App Store build.
-    throw new Error('This version of Lunara takes Anthropic API keys only (sk-ant-api…). Add one in AI settings.')
+    throw new Error('This version of Opencycle takes Anthropic API keys only (sk-ant-api…). Add one in AI settings.')
   }
 
   // A CLI token is an OAuth credential: Bearer header plus the OAuth beta.

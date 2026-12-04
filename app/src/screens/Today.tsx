@@ -74,7 +74,7 @@ function phaseFor(
       tone: 'empty',
       eyebrow: 'Your cycle',
       title: 'Let’s pick this back up',
-      body: 'It has been a while since a period was logged, so Lunara paused its estimates. Add your most recent period to restart them.',
+      body: 'It has been a while since a period was logged, so Opencycle paused its estimates. Add your most recent period to restart them.',
     }
   }
   // A day with logged flow is a period day, also after day 5 (blind test L3).
@@ -83,7 +83,7 @@ function phaseFor(
       tone: 'period',
       eyebrow: 'Your cycle',
       title: `Cycle day ${cycleDay} · period`,
-      body: 'Lunara counts this day from the flow dates you logged.',
+      body: 'Opencycle counts this day from the flow dates you logged.',
     }
   }
   if (daysToOvulation === 0) {
@@ -312,7 +312,7 @@ export function Today() {
           }
         : {
             generatedAt: new Date().toISOString(),
-            headline: 'Open Lunara',
+            headline: 'Open Opencycle',
             detail: 'Review your pregnancy timeline.',
             phase: 'pregnancy',
             accent: 'apricot',
@@ -333,7 +333,7 @@ export function Today() {
             ? 'Ovulation may be today'
             : cycleDay
               ? `Cycle day ${cycleDay}`
-              : 'Open Lunara',
+              : 'Open Opencycle',
         detail: ovulationToday
           ? `Calendar estimate · about ±${data.prediction.uncertaintyDays} days`
           : nextPeriodDate
@@ -720,7 +720,7 @@ export function Today() {
                 : `±${data.prediction.uncertaintyDays} days`}
             </>
           ) : (
-            <>See how Lunara reads this day</>
+            <>See how Opencycle reads this day</>
           )}
           <span aria-hidden="true">›</span>
         </button>
@@ -943,7 +943,7 @@ function Header({
 function Disclaimer() {
   return (
     <p className="disclaimer">
-      Lunara is not a medical device. Predictions are estimates and are not contraception.{' '}
+      Opencycle is not a medical device. Predictions are estimates and are not contraception.{' '}
       <strong>This app does not give medical advice. Check with a doctor.</strong>
     </p>
   )

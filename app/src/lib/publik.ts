@@ -90,7 +90,7 @@ type FetchLike = typeof fetch
 
 export const APP_SLUG = "lunara"
 /** Mirrors app/package.json `version` and PUBLIK_BUILD.appVersion; publikBuild.test.ts pins all three equal. */
-export const APP_VERSION = "0.2.8"
+export const APP_VERSION = "0.2.9"
 /** Lunara AI (adults only) calls a model, so the gate asks how to pay for it. */
 export const USES_AI = true
 const PUBLIK_ORIGIN = 'https://publikhq.com'
@@ -1074,7 +1074,7 @@ export type ReportReason = (typeof REPORT_REASONS)[number]['id']
 /** The words under each AI answer and in the reason picker. */
 export const REPORT_ANSWER_LABEL = 'Report this answer'
 export const REPORT_ANSWER_NOTE =
-  'Lunara opens publik’s support page with only the app name and the reason you pick. It sends no chat text and no health data. You can paste text on that page if you choose.'
+  'Opencycle opens publik’s support page with only the app name and the reason you pick. It sends no chat text and no health data. You can paste text on that page if you choose.'
 
 /**
  * publik's help and support page for the in-app sheet: the app slug and the app name
@@ -1105,7 +1105,7 @@ export function deletePublikDataOnThisPhone(fetchImpl: FetchLike = providerFetch
 }
 
 /** The words when this phone's own storage fails more than STORAGE_TRIES times in a row (never the raw error). */
-export const STORAGE_PROBLEM = 'Lunara could not read its data on this phone. Tap Retry.'
+export const STORAGE_PROBLEM = 'Opencycle could not read its data on this phone. Tap Retry.'
 /** The words when the iPhone is still locked and the key cannot be read yet. */
 export const PHONE_LOCKED = 'Unlock your iPhone, then tap Retry.'
 

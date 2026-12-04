@@ -55,7 +55,7 @@ final class WidgetSnapshotStore {
         }
 
         static Snapshot empty() {
-            return new Snapshot("Open Lunara", "Log today to see your cycle at a glance.");
+            return new Snapshot("Open Opencycle", "Log today to see your cycle at a glance.");
         }
     }
 }

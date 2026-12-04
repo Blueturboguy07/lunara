@@ -69,7 +69,7 @@ vi.mock('../db/schema', () => {
 vi.mock('./publikBuild', () => ({
   PUBLIK_BUILD: {
     appSlug: 'lunara',
-    appVersion: '0.2.8',
+    appVersion: '0.2.9',
     appToken: 'pat_lunara_' + 'g'.repeat(32),
     baseUrl: 'https://publikhq.com/api/v1',
     disclosureVersion: 3,
@@ -491,7 +491,7 @@ describe('Sign in with publik runs in a frame inside the app', () => {
     expect(screens).toEqual([{ id: 'unreachable', title: WORDS.title, body: WORDS.unreachable, note: null, buttons: [{ action: 'retry', label: 'Retry' }] }])
   })
 
-  it('offline after the first sign-in: Lunara opens on the last answer, with no screen', async () => {
+  it('offline after the first sign-in: Opencycle opens on the last answer, with no screen', async () => {
     vault.store.set('publik-api-key', 'pk_live_saved')
     settings.store.set('publikInstallId', '11111111-1111-4111-8111-111111111111')
     settings.store.set('publikClaimState', 'claimed')
@@ -630,7 +630,7 @@ describe('the self-test and the test hook', () => {
     const { ui, screens } = scriptedUI()
     void ensureSignedIn(ui)
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.8'])
+    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.9'])
     expect(net.calls.map((c) => c.url)).toEqual(['https://publikhq.com/api/v1/installs', 'https://publikhq.com/api/v1/wallet'])
     expect(JSON.parse(net.calls[0]!.body!)).toMatchObject({ app_slug: 'lunara', os: 'ios' })
     expect(screens).toEqual([])
@@ -686,7 +686,7 @@ describe('the self-test and the test hook', () => {
     await run
     expect(signIns).toEqual([EMBED])
     expect(screens).toEqual([])
-    expect(native.testLines).toEqual(['publik sign-in test: passed lunara 0.2.8'])
+    expect(native.testLines).toEqual(['publik sign-in test: passed lunara 0.2.9'])
     log.mockRestore()
   })
 
@@ -795,7 +795,7 @@ describe('optional mode: no wall, sign-in on demand', () => {
     expect(telemetryCalls()).toHaveLength(0)
   })
 
-  it('sign in from Lunara AI in the frame; no plan screen; counting starts only after sign-in', async () => {
+  it('sign in from Opencycle AI in the frame; no plan screen; counting starts only after sign-in', async () => {
     net.wallets = [anonymous, claimedEmpty]
     const { ui, screens, signIns } = scriptedUI()
     const run = signInOnDemand(ui)
@@ -817,12 +817,12 @@ describe('optional mode: no wall, sign-in on demand', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     void openWithoutWall()
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.8'])
+    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.9'])
     log.mockRestore()
   })
 })
 
-describe('the publik pages Lunara opens from Settings and from "Report this answer"', () => {
+describe('the publik pages Opencycle opens from Settings and from "Report this answer"', () => {
   it('account deletion and the privacy policy are the in-app pages, not the site pages', () => {
     expect(accountDeletionUrl()).toBe('https://publikhq.com/in-app/delete-account')
     expect(publikPrivacyUrl()).toBe('https://publikhq.com/in-app/privacy')
@@ -831,7 +831,7 @@ describe('the publik pages Lunara opens from Settings and from "Report this answ
   })
 
   it('Help and support: the in-app support page with the app name', () => {
-    expect(publikSupportUrl()).toBe('https://publikhq.com/in-app/support?app=lunara&app_name=publik+Lunara')
+    expect(publikSupportUrl()).toBe('https://publikhq.com/in-app/support?app=lunara&app_name=Opencycle')
   })
 })
 
@@ -839,14 +839,14 @@ describe('Report this answer (App Store rule 1.2)', () => {
   it('opens the support page with the app name, the topic and the reason the person picked', () => {
     expect(REPORT_ANSWER_LABEL).toBe('Report this answer')
     expect(REPORT_REASONS.map((r) => r.id)).toEqual(['wrong', 'unsafe', 'offensive', 'other'])
-    expect(publikSupportUrl({ reason: 'unsafe' })).toBe('https://publikhq.com/in-app/support?app=lunara&app_name=publik+Lunara&topic=ai-answer&reason=unsafe&reason_label=Unsafe+or+harmful')
+    expect(publikSupportUrl({ reason: 'unsafe' })).toBe('https://publikhq.com/in-app/support?app=lunara&app_name=Opencycle&topic=ai-answer&reason=unsafe&reason_label=Unsafe+or+harmful')
     for (const reason of REPORT_REASONS) {
       const url = new URL(publikSupportUrl({ reason: reason.id }))
       expect(url.origin + url.pathname).toBe('https://publikhq.com/in-app/support')
       expect([...url.searchParams.keys()]).toEqual(['app', 'app_name', 'topic', 'reason', 'reason_label'])
       expect(url.searchParams.get('reason')).toBe(reason.id)
       // Round 2, L8: the page can show the app name and the reason the person picked.
-      expect(url.searchParams.get('app_name')).toBe('publik Lunara')
+      expect(url.searchParams.get('app_name')).toBe('Opencycle')
       expect(url.searchParams.get('reason_label')).toBe(reason.label)
     }
   })
@@ -855,7 +855,9 @@ describe('Report this answer (App Store rule 1.2)', () => {
     // The URL has fixed keys and fixed words only, no free text; the type allows only a reason id.
     expect(publikSupportUrl.length).toBeLessThanOrEqual(1)
     const url = publikSupportUrl({ reason: 'wrong' })
-    expect(url).not.toMatch(/content|message|answer=|cycle|period|symptom|text=/i)
+    // The app name "Opencycle" holds the word "cycle": check it on its own, then the rest of the URL.
+    expect(new URL(url).searchParams.get('app_name')).toBe('Opencycle')
+    expect(url.replace('app_name=Opencycle', 'app_name=APP')).not.toMatch(/content|message|answer=|cycle|period|symptom|text=/i)
     expect(REPORT_ANSWER_NOTE).toContain('no chat text and no health data')
     expect(REPORT_ANSWER_NOTE).toContain('You can paste text on that page if you choose.')
   })
@@ -887,7 +889,7 @@ describe('Delete account', () => {
     await loadLaunchOptions()
     expect(accountDeletionUrl()).toBe('http://127.0.0.1:8787/in-app/delete-account')
     expect(publikPrivacyUrl()).toBe('http://127.0.0.1:8787/in-app/privacy')
-    expect(publikSupportUrl({ reason: 'other' })).toBe('http://127.0.0.1:8787/in-app/support?app=lunara&app_name=publik+Lunara&topic=ai-answer&reason=other&reason_label=Something+else')
+    expect(publikSupportUrl({ reason: 'other' })).toBe('http://127.0.0.1:8787/in-app/support?app=lunara&app_name=Opencycle&topic=ai-answer&reason=other&reason_label=Something+else')
   })
 
   it('revokes the key and deletes the publik data on this phone, but not the cycle data or "Count my use: Off"', async () => {
@@ -933,7 +935,7 @@ describe('the test hooks work only in a test build', () => {
     await loadLaunchOptions()
     expect(accountDeletionUrl()).toBe('https://publikhq.com/in-app/delete-account')
     expect(publikPrivacyUrl()).toBe('https://publikhq.com/in-app/privacy')
-    expect(publikSupportUrl()).toBe('https://publikhq.com/in-app/support?app=lunara&app_name=publik+Lunara')
+    expect(publikSupportUrl()).toBe('https://publikhq.com/in-app/support?app=lunara&app_name=Opencycle')
     void ensureSignedIn(scriptedUI({ [WORDS.title]: 'wait' }).ui)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(native.selfTestLines).toEqual([])
@@ -949,7 +951,7 @@ describe('the test hooks work only in a test build', () => {
     await loadLaunchOptions()
     expect(accountDeletionUrl()).toBe('http://10.0.2.2:8787/in-app/delete-account')
     expect(publikPrivacyUrl()).toBe('http://10.0.2.2:8787/in-app/privacy')
-    expect(publikSupportUrl()).toBe('http://10.0.2.2:8787/in-app/support?app=lunara&app_name=publik+Lunara')
+    expect(publikSupportUrl()).toBe('http://10.0.2.2:8787/in-app/support?app=lunara&app_name=Opencycle')
   })
 
   it('PUBLIK_API_BASE_URL must point at this computer (127.0.0.1, localhost, 10.0.2.2)', async () => {
@@ -1113,7 +1115,7 @@ describe('the gate never freezes', () => {
     expect(storageHiccup(new Error('This key is not valid.'))).toBe(false)
     expect(problemText(aborted())).toBe(STORAGE_PROBLEM)
     expect(problemText(new Error('Something odd: 0x1f'))).toBeUndefined()
-    expect(STORAGE_PROBLEM).toBe('Lunara could not read its data on this phone. Tap Retry.')
+    expect(STORAGE_PROBLEM).toBe('Opencycle could not read its data on this phone. Tap Retry.')
     settings.failAlways = 'get:publikClaimState' // the read fails every time
     const { ui, screens } = retryingUI()
     void ensureSignedIn(ui)

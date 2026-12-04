@@ -50,7 +50,7 @@ public final class LunaraNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
             let controller = UIPrintInteractionController.shared
             let info = UIPrintInfo(dictionary: nil)
-            info.jobName = call.getString("jobName") ?? "Lunara cycle report"
+            info.jobName = call.getString("jobName") ?? "Opencycle cycle report"
             info.outputType = .general
             controller.printInfo = info
             controller.printFormatter = webView.viewPrintFormatter()

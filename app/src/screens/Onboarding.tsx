@@ -133,7 +133,7 @@ const GOALS: Array<{ id: Goal; icon: string; label: string; detail: string }> = 
 
 const CONTRACEPTION_OPTIONS: Option[] = [
   { id: 'none', label: 'None', detail: 'Cycle estimates can use your natural bleeding history.' },
-  { id: 'combined-pill-patch-ring', label: 'Combined pill, patch, or ring', detail: 'These usually suppress ovulation, so Lunara will not show a fertile-window forecast.' },
+  { id: 'combined-pill-patch-ring', label: 'Combined pill, patch, or ring', detail: 'These usually suppress ovulation, so Opencycle will not show a fertile-window forecast.' },
   { id: 'progestin-only-pill', label: 'Progestin-only pill', detail: 'Bleeding can be less predictable; medication tracking stays available.' },
   { id: 'injection', label: 'Injection', detail: 'Cycle and fertile-window forecasts will be paused.' },
   { id: 'implant', label: 'Implant', detail: 'Cycle and fertile-window forecasts will be paused.' },
@@ -617,10 +617,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     } catch (reason) {
       setPublikError(
         reason instanceof PublikApiError
-          ? `${reason.message} You can connect publik API later from Lunara AI.`
+          ? `${reason.message} You can connect publik API later from Opencycle AI.`
           : reason instanceof Error
             ? reason.message
-            : 'Could not connect publik API. You can try again later from Lunara AI.',
+            : 'Could not connect publik API. You can try again later from Opencycle AI.',
       )
     } finally {
       setPublikBusy(false)
@@ -889,11 +889,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             <p className="eyebrow">Meet {APP_NAME}</p>
             <h1>A clearer map of your changing body.</h1>
             <p className="lead">
-              Start with what you know. Lunara will adapt its questions, show when an estimate is
+              Start with what you know. Opencycle will adapt its questions, show when an estimate is
               uncertain, and keep core tracking on this device.
             </p>
           </div>
-          <div className="ob-proof-row" aria-label="Lunara principles">
+          <div className="ob-proof-row" aria-label="Opencycle principles">
             <span><strong>Local</strong><small>Core history</small></span>
             <span><strong>Explainable</strong><small>Every estimate</small></span>
             <span><strong>Optional</strong><small>Sensitive answers</small></span>
@@ -911,7 +911,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <div className="ob-top-figure"><Moonseed mood="thinking" /></div>
         <QuestionIntro
           eyebrow="Let’s make this feel like yours"
-          title="What name should Lunara use?"
+          title="What name should Opencycle use?"
           body="A first name or nickname is enough. AI chat never sends it."
         />
         <div className="field ob-hero-field">
@@ -969,16 +969,16 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <QuestionIntro
           eyebrow="Sensitive data deserves a clear boundary"
           title={DATA_STAYS_ON_PHONE}
-          body="Lunara needs permission to store the answers and logs you choose to enter. You can export or erase them from Settings."
+          body="Opencycle needs permission to store the answers and logs you choose to enter. You can export or erase them from Settings."
         />
         <div className="ob-summary-list privacy">
           <article>
             <span className="local">Local</span>
-            <div><strong>Core tracking</strong><p>Cycle dates, symptoms, notes, and your profile are stored in Lunara’s local database.</p></div>
+            <div><strong>Core tracking</strong><p>Cycle dates, symptoms, notes, and your profile are stored in Opencycle’s local database.</p></div>
           </article>
           <article>
             <span className="paused">Off</span>
-            <div><strong>Cloud account</strong><p>No Lunara account, advertising profile, or background cloud sync is created.</p></div>
+            <div><strong>Cloud account</strong><p>No Opencycle account, advertising profile, or background cloud sync is created.</p></div>
           </article>
           <article>
             <span className="cautious">Ask first</span>
@@ -999,7 +999,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           />
           <span>
             <strong>Store my selected health information locally</strong>
-            <small>I understand Lunara provides educational estimates, not diagnosis or contraception.</small>
+            <small>I understand Opencycle provides educational estimates, not diagnosis or contraception.</small>
           </span>
         </label>
         <div className="spacer" />
@@ -1057,7 +1057,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   if (current === 'cycle-history') {
     const regularityOptions: Array<{ id: CycleRegularity; label: string; detail: string }> = [
       { id: 'regular', label: 'Usually predictable', detail: 'The gap is roughly similar, though it does not need to be exactly the same.' },
-      { id: 'irregular', label: 'Often unpredictable', detail: 'Lunara will show wider ranges and avoid pretending there is one exact day.' },
+      { id: 'irregular', label: 'Often unpredictable', detail: 'Opencycle will show wider ranges and avoid pretending there is one exact day.' },
       { id: 'unsure', label: 'I’m not sure yet', detail: 'That is enough to start. The periods you log from now on matter more than a guess.' },
     ]
     return (
@@ -1086,7 +1086,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               <span className="eyebrow">Optional shortcut</span>
               <strong id="apple-health-import-title">Bring in period history from Apple Health</strong>
               <p>
-                Lunara requests read-only access to menstrual-flow records, keeps their source
+                Opencycle requests read-only access to menstrual-flow records, keeps their source
                 attached, and never replaces a period date you entered yourself.
               </p>
             </div>
@@ -1161,7 +1161,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <QuestionIntro
           eyebrow="Your mode has adapted"
           title="What bleeding pattern have you noticed?"
-          body="Lunara can track bleeding and medication adherence, but it will pause fertile-window estimates while this method makes them unreliable."
+          body="Opencycle can track bleeding and medication adherence, but it will pause fertile-window estimates while this method makes them unreliable."
         />
         <div className="ob-prediction-gate">
           <span aria-hidden="true">◌</span>
@@ -1205,7 +1205,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <QuestionIntro
           eyebrow="Dating source matters"
           title="Which date should anchor your timeline?"
-          body="Lunara preserves the source instead of quietly treating every pregnancy as LMP-dated."
+          body="Opencycle preserves the source instead of quietly treating every pregnancy as LMP-dated."
         />
         <div className="ob-option-stack compact">
           {datingOptions.map((option) => (
@@ -1266,7 +1266,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <QuestionIntro
           eyebrow="A more useful fertility plan"
           title="When did you start trying?"
-          body="Optional. Lunara uses this only for age-aware education and clinician-conversation prompts—not to label infertility."
+          body="Optional. Opencycle uses this only for age-aware education and clinician-conversation prompts—not to label infertility."
         />
         <div className="field ob-hero-field">
           <label htmlFor="trying-since">Month you started</label>
@@ -1306,7 +1306,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <QuestionIntro
           eyebrow="A baseline, not a diagnosis"
           title="What are you noticing today?"
-          body="This seeds your first check-in. Lunara only calls something a pattern after it repeats across cycles you track from now on."
+          body="This seeds your first check-in. Opencycle only calls something a pattern after it repeats across cycles you track from now on."
         />
         <ChipGrid options={SYMPTOM_OPTIONS} values={draft.baselineSymptoms} exclusive="none" onToggle={(id) => toggle('baselineSymptoms', id, 'none')} />
         <div className="ob-why">
@@ -1325,7 +1325,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <QuestionIntro
           eyebrow="Use only what you already know"
           title="Have you been told you have any of these?"
-          body="Choose diagnosed or clinician-discussed conditions only. Lunara will never infer one from this onboarding."
+          body="Choose diagnosed or clinician-discussed conditions only. Opencycle will never infer one from this onboarding."
         />
         <div className="ob-option-stack compact">
           {CONDITION_OPTIONS.map((option) => (
@@ -1473,7 +1473,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         </div>
         <div className="ob-why">
           <span aria-hidden="true"><ArrowIcon /></span>
-          <p><strong>Permission comes later</strong> Lunara explains the benefit before asking iOS or Android for health access.</p>
+          <p><strong>Permission comes later</strong> Opencycle explains the benefit before asking iOS or Android for health access.</p>
         </div>
         <button className="cta" onClick={next}>Continue</button>
       </Frame>
@@ -1486,7 +1486,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <QuestionIntro
           eyebrow="Your choice"
           title="Would you like to add body measurements?"
-          body="Useful for weight trends and clinician reports. Lunara does not pretend these make a calendar estimate precise."
+          body="Useful for weight trends and clinician reports. Opencycle does not pretend these make a calendar estimate precise."
         />
         <div className="ob-measure-grid">
           <label>
@@ -1566,7 +1566,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           </article>
           <article>
             <span className="local">Local</span>
-            <div><strong>Health profile</strong><p>Stored in Lunara’s on-device database and editable from Settings.</p></div>
+            <div><strong>Health profile</strong><p>Stored in Opencycle’s on-device database and editable from Settings.</p></div>
           </article>
         </div>
         <div className="ob-why">
@@ -1619,14 +1619,14 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         </div>
         {provider === 'publik' && publikInstall ? (
           <div className="card ai-setup-card">
-            <p className="microcopy"><strong>Lunara AI is ready.</strong></p>
+            <p className="microcopy"><strong>Opencycle AI is ready.</strong></p>
             <PlanUseMeter usage={usageFromBalance(publikInstall.balanceMicros, publikInstall.claimState)} className="publik-balance" />
             <p className="microcopy">{PUBLIK_PLAN_SENTENCE}</p>
             <p className="microcopy">{PUBLIK_DATA_PATH}</p>
           </div>
         ) : provider === 'publik' ? (
           <div className="card ai-setup-card">
-            <p className="microcopy"><strong>Lunara AI uses publik API.</strong></p>
+            <p className="microcopy"><strong>Opencycle AI uses publik API.</strong></p>
             <p className="microcopy">
               <strong>Plan.</strong> {PUBLIK_PLAN_SENTENCE}
             </p>
@@ -1672,7 +1672,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               <p className="microcopy">
                 To bill answers to a Claude subscription instead of API credits, run{' '}
                 <code>claude setup-token</code> on a computer where you are signed in and paste the
-                token here. Lunara cannot run the CLI itself from a mobile app.
+                token here. Opencycle cannot run the CLI itself from a mobile app.
               </p>
             )}
             <p className="microcopy">{ownKeyDataPath(healthDestination('anthropic'))}</p>
@@ -1725,16 +1725,16 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <p className="eyebrow">Your baseline, not a verdict</p>
         <h1>Ready to notice what changes.</h1>
         <p className="lead">
-          Lunara will start uncertain, show why, and learn from complete check-ins and real cycle history.
+          Opencycle will start uncertain, show why, and learn from complete check-ins and real cycle history.
         </p>
         <div className="ob-commitment">
           <strong>Estimates can be wrong.</strong>
-          <span>This is more likely with irregular cycles, hormonal contraception, a recent birth, or little data. Lunara is not birth control and does not diagnose.</span>
+          <span>This is more likely with irregular cycles, hormonal contraception, a recent birth, or little data. Opencycle is not birth control and does not diagnose.</span>
         </div>
         {saveError && <p className="error-text">{saveError}</p>}
       </div>
       <button className="cta" disabled={saving} onClick={finish}>
-        {saving ? 'Securing your baseline…' : 'Enter Lunara'}
+        {saving ? 'Securing your baseline…' : 'Enter Opencycle'}
       </button>
     </Frame>
   )

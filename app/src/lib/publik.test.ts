@@ -104,7 +104,7 @@ function mintedReply(overrides: Record<string, unknown> = {}) {
     starting_credit_micros: 0,
     disclosure: {
       version: 1,
-      cost: 'Lunara runs on publik API by default: the AI model behind it is run by a provider that charges per use… A new computer starts at $0.00 and no card is asked for: linking this computer to your publik account gives $0.05 of free use, once, and a plan, a pack or your own key takes it from there; nothing is charged behind your back…',
+      cost: 'Opencycle runs on publik API by default: the AI model behind it is run by a provider that charges per use… A new computer starts at $0.00 and no card is asked for: linking this computer to your publik account gives $0.05 of free use, once, and a plan, a pack or your own key takes it from there; nothing is charged behind your back…',
       data_path: '…',
     },
     ...overrides,
@@ -187,7 +187,7 @@ describe('provisionPublik (CONTRACT §3.2)', () => {
     const body = JSON.parse(String(calls[0].init?.body))
     expect(body.app_token).toBe(build.token)
     expect(body.app_slug).toBe('lunara')
-    expect(body.app_version).toBe('0.2.8') // APP_VERSION, the module's literal
+    expect(body.app_version).toBe('0.2.9') // APP_VERSION, the module's literal
     expect(body.os).toBe('ios')
     expect(body.arch).toBeNull()
     expect(body.device_name).toBe('iPhone')
@@ -459,7 +459,7 @@ describe('disconnectPublik', () => {
   })
 })
 
-describe('activeAiProvider: one rule for Lunara AI and the Settings row (round 2, L1)', () => {
+describe('activeAiProvider: one rule for Opencycle AI and the Settings row (round 2, L1)', () => {
   it('publik API in use with no saved provider: the row names publik API, not "add Anthropic key"', async () => {
     expect(await activeAiProvider()).toBe('publik')
   })

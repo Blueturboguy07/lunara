@@ -36,7 +36,7 @@ describe('the native version comes from package.json', () => {
     const appPlist = read('../../ios/App/App/Info.plist')
     expect(xcconfigValue(xcconfig, 'APP_DISPLAY_NAME')).toBe(HOME_SCREEN_NAME)
     expect(appPlist).toMatch(/<key>CFBundleDisplayName<\/key>\s*<string>\$\(APP_DISPLAY_NAME\)<\/string>/)
-    expect(read('../../ios/App/LunaraWidgetExtension/Info.plist')).toContain('$(APP_DISPLAY_NAME) Cycle')
+    expect(read('../../ios/App/LunaraWidgetExtension/Info.plist')).toContain('$(APP_DISPLAY_NAME) Widget')
     expect(appPlist).toMatch(/<key>UIRequiredDeviceCapabilities<\/key>\s*<array>\s*<string>arm64<\/string>\s*<\/array>/)
     expect(appPlist).toMatch(/<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/)
     expect(pbxproj.match(/PrivacyInfo\.xcprivacy in Resources \*\/,/g)).toHaveLength(2)
@@ -52,18 +52,18 @@ describe('the native version comes from package.json', () => {
   })
 })
 
-describe('the name: "publik Lunara" in the app, "Lunara" under the icon', () => {
-  it('the app name puts publik first; the home-screen label stays short', () => {
-    expect(APP_NAME).toBe('publik Lunara')
-    expect(HOME_SCREEN_NAME).toBe('Lunara')
-    expect(read('../../index.html')).toContain('<title>publik Lunara</title>')
-    expect(read('../../capacitor.config.ts')).toContain("appName: 'publik Lunara'")
+describe('the name: "Opencycle" in the app and under the icon', () => {
+  it('the app name and the home-screen label are both Opencycle', () => {
+    expect(APP_NAME).toBe('Opencycle')
+    expect(HOME_SCREEN_NAME).toBe('Opencycle')
+    expect(read('../../index.html')).toContain('<title>Opencycle</title>')
+    expect(read('../../capacitor.config.ts')).toContain("appName: 'Opencycle'")
   })
 
-  it('Android: the app name is publik Lunara; the launcher label and the widget title are Lunara', () => {
+  it('Android: the app name, the launcher label and the widget title are Opencycle', () => {
     const strings = read('../../android/app/src/main/res/values/strings.xml')
-    expect(strings).toContain('<string name="app_name">publik Lunara</string>')
-    expect(strings).toContain('<string name="title_activity_main">Lunara</string>')
+    expect(strings).toContain('<string name="app_name">Opencycle</string>')
+    expect(strings).toContain('<string name="title_activity_main">Opencycle</string>')
     const manifest = read('../../android/app/src/main/AndroidManifest.xml')
     expect(manifest).toMatch(/android:name="\.MainActivity"\s+android:label="@string\/title_activity_main"/)
     expect(read('../../android/app/src/main/res/layout/lunara_cycle_widget.xml')).toContain('android:text="@string/title_activity_main"')

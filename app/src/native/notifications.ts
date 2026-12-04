@@ -23,7 +23,7 @@ async function ensureChannel(): Promise<void> {
   await LocalNotifications.createChannel({
     id: CHANNEL_ID,
     name: 'Gentle reminders',
-    description: 'Private, generic reminders from Lunara',
+    description: 'Private, generic reminders from Opencycle',
     importance: 3,
     visibility: 0,
     vibration: true,
@@ -97,7 +97,7 @@ async function registerReminderActions(): Promise<void> {
     types: [
       {
         id: REMINDER_ACTION_TYPE,
-        iosHiddenPreviewsBodyPlaceholder: 'Open Lunara to view this reminder.',
+        iosHiddenPreviewsBodyPlaceholder: 'Open Opencycle to view this reminder.',
         actions: [
           { id: 'complete', title: 'Done' },
           { id: 'snooze', title: 'Snooze 15 min' },

@@ -205,7 +205,7 @@ function GateCard({ screen, busy, press, overlay }: { screen: GateScreen; busy: 
           </div>
           {screen.id === 'sign_in' && (
             <p className="microcopy publik-gate-note">
-              After you sign in, Lunara tells publik when the app opens. It sends no health data. You can turn
+              After you sign in, Opencycle tells publik when the app opens. It sends no health data. You can turn
               this off in Settings.
             </p>
           )}
@@ -293,7 +293,7 @@ export function RequirePublik({ children, onCancel }: { children: ReactNode; onC
       try {
         result = (await needsSignInOnDemand()) ? await signInWithPublik() : true
       } catch {
-        result = null // an unexpected failure closes Lunara AI instead of leaving an empty screen
+        result = null // an unexpected failure closes Opencycle AI instead of leaving an empty screen
       }
       if (!alive) return
       if (result) setReady(true)

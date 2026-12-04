@@ -327,8 +327,8 @@ export function LogSheet({
           {draft.flow && (
             <div className="muted" role="status">
               {dayBefore?.flow
-                ? 'Lunara marks this day as a period day.'
-                : 'Lunara marks this day as the first day of your period.'}
+                ? 'Opencycle marks this day as a period day.'
+                : 'Opencycle marks this day as the first day of your period.'}
             </div>
           )}
         </div>
