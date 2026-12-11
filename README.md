@@ -1,7 +1,6 @@
 # Opencycle
 
-> **Status.** The iPhone app is in review for the App Store. Android builds are on the
-> [Releases page](https://github.com/Blueturboguy07/lunara/releases/latest). You can also
+> **Status.** The iPhone app is in review for the App Store. Until it is released, you
 > build Opencycle from this repository and run it on your own phone.
 
 **An open-source, local-first cycle, fertility, pregnancy, and perimenopause companion.**
