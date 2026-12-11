@@ -1,10 +1,8 @@
 # Opencycle
 
-> **⚠️ Unfinished — this is a work in progress.**
-> Opencycle is not on the App Store or Google Play, and there is no installer to
-> double-click. You build it from this repository and run it on your own phone.
-> Features are landing continuously and things will break. Do not rely on it as
-> your only record of your health data.
+> **Status.** The iPhone app is in review for the App Store. Android builds are on the
+> [Releases page](https://github.com/Blueturboguy07/lunara/releases/latest). You can also
+> build Opencycle from this repository and run it on your own phone.
 
 **An open-source, local-first cycle, fertility, pregnancy, and perimenopause companion.**
 
