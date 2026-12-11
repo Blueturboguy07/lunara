@@ -1,0 +1,206 @@
+# Opencycle App Store screenshots (.github/workflows/store-screenshots.yml runs this flow).
+# The app is a test-hooks simulator build that talks to the fake publik (.github/scripts/fake-publik.mjs):
+# PUBLIK_TEST_SIGN_IN presses "Sign in with publik" by itself and the fake page signs in, so no
+# real account is used. Then the flow fills in onboarding, logs a short demo period last week and
+# a check-in today, and takes one screenshot per screen. Nothing here goes to a real AI provider:
+# the key typed in is a placeholder, and the flow taps "Not now" on the AI agreement.
+appId: app.lunara.mobile
+name: Opencycle store screenshots
+---
+- runScript: dates.js
+- launchApp:
+    appId: app.lunara.mobile
+    arguments:
+      PUBLIK_API_BASE_URL: "http://localhost:8787/api/v1"
+      PUBLIK_TEST_SIGN_IN: "1"
+      DO_NOT_TRACK: "1"
+- extendedWaitUntil:
+    visible: "Build my baseline.*"
+    timeout: 240000
+- waitForAnimationToEnd
+- takeScreenshot: 00-welcome
+
+# Onboarding: mode, name (left empty), birth year (an adult, so AI chat can show), privacy.
+- tapOn: "Build my baseline.*"
+- tapOn: "Understand my cycle.*"
+- tapOn: "Shape my setup"
+- tapOn: "Continue"
+- tapOn: "Birth year"
+- inputText: "1994"
+- tapOn:
+    text: "Done"
+    optional: true
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Store my selected health information locally.*"
+    timeout: 20000
+- tapOn: "Store my selected health information locally.*"
+- waitForAnimationToEnd
+- takeScreenshot: 01-privacy
+- tapOn: "Continue privately"
+
+# The other questions are optional: Skip where the step has it, else its main button.
+- repeat:
+    while:
+      notVisible: "Enter Opencycle"
+    times: 30
+    commands:
+      - runFlow:
+          when:
+            visible: "Skip"
+          commands:
+            - tapOn: "Skip"
+            - waitForAnimationToEnd
+      - runFlow:
+          when:
+            visible: "Personalize my tracker"
+          commands:
+            - tapOn: "Personalize my tracker"
+            - waitForAnimationToEnd
+      - runFlow:
+          when:
+            notVisible: "Skip"
+            visible: "Continue"
+          commands:
+            - tapOn: "Continue"
+            - waitForAnimationToEnd
+- tapOn: "Enter Opencycle"
+- tapOn:
+    text: "Don’t Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "Open calendar"
+    timeout: 60000
+
+# A demo period last week (Monday to Wednesday): swipe the date strip one week back.
+- swipe:
+    from: "Days in selected week.*"
+    direction: RIGHT
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "${output.lastMon}.*"
+    commands:
+      - swipe:
+          from: "Days in selected week.*"
+          direction: LEFT
+      - swipe:
+          from: "Days in selected week.*"
+          direction: LEFT
+      - waitForAnimationToEnd
+- runFlow:
+    file: log-period-day.yaml
+    env:
+      DAY: ${output.lastMon}
+      FLOW: Medium
+- runFlow:
+    file: log-period-day.yaml
+    env:
+      DAY: ${output.lastTue}
+      FLOW: Heavy
+- runFlow:
+    file: log-period-day.yaml
+    env:
+      DAY: ${output.lastWed}
+      FLOW: Light
+
+# Back to this week and today.
+- swipe:
+    from: "Days in selected week.*"
+    direction: LEFT
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "${output.today}, today.*"
+    commands:
+      - swipe:
+          from: "Days in selected week.*"
+          direction: RIGHT
+      - swipe:
+          from: "Days in selected week.*"
+          direction: RIGHT
+      - waitForAnimationToEnd
+- tapOn: "${output.today}, today.*"
+- waitForAnimationToEnd
+- takeScreenshot: 02-today
+
+# Today's check-in: two symptoms and "Mark complete".
+- tapOn: "How I feel"
+- waitForAnimationToEnd
+- tapOn: "Cramps"
+- tapOn: "Bloating"
+- waitForAnimationToEnd
+- takeScreenshot: 03-log-sheet
+- scrollUntilVisible:
+    element: "Save.*check-in"
+    direction: DOWN
+    speed: 90
+    timeout: 120000
+- tapOn: "Save.*check-in"
+- waitForAnimationToEnd
+
+# Opencycle AI: the agreement screen that lists what a message sends (own key; placeholder only).
+- tapOn: "Learn"
+- waitForAnimationToEnd
+# The card is one button: its label also holds "Opencycle AI" and the small line under the title.
+- tapOn: ".*Bring the question you keep circling.*"
+- extendedWaitUntil:
+    visible: "(Open|Close) AI settings"
+    timeout: 20000
+- runFlow:
+    when:
+      notVisible: "Choose where answers come from"
+    commands:
+      - tapOn: "Open AI settings"
+# The provider card's label is "Anthropic Your API key" (after an icon); the key field's label is
+# "Anthropic API key".
+- tapOn: ".*Anthropic.*(Your API key|CLI login).*"
+- tapOn: "Anthropic API key.*"
+- inputText: "sk-ant-api03-store-screenshot-placeholder"
+- tapOn:
+    text: "Done"
+    optional: true
+- scrollUntilVisible:
+    element: "Save connection"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Save connection"
+- extendedWaitUntil:
+    visible: "AI chat is optional"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 04-ai-agreement
+- tapOn: "Not now"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Close"
+    optional: true
+- waitForAnimationToEnd
+
+# Settings: privacy, lock and data; then the open-source line at the end.
+- tapOn: "Settings"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Privacy & lock"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- takeScreenshot: 05-settings-privacy
+- scrollUntilVisible:
+    element: ".*Opencycle is open source.*"
+    direction: DOWN
+    timeout: 40000
+    centerElement: true
+- takeScreenshot: 06-settings-open-source
+
+# Calendar and Trends (extra choices for the owner).
+- tapOn: "Today"
+- waitForAnimationToEnd
+- tapOn: "Open calendar"
+- waitForAnimationToEnd
+- takeScreenshot: 07-calendar
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn: "Trends"
+- waitForAnimationToEnd
+- takeScreenshot: 08-trends

@@ -133,7 +133,7 @@ export function DoctorReport() {
   async function exportReport() {
     setExportError(null)
     try {
-      await exportCurrentReport('Lunara doctor report')
+      await exportCurrentReport('Opencycle doctor report')
     } catch {
       setExportError('The report export sheet could not open. Please try again.')
     }
@@ -406,7 +406,7 @@ export function DoctorReport() {
         </div>
 
         <p className="muted" style={{ marginTop: 18, lineHeight: 1.5 }}>
-          This summary is for discussion with a healthcare provider. Lunara is not a medical
+          This summary is for discussion with a healthcare provider. Opencycle is not a medical
           device, does not diagnose a condition, and does not establish why a pattern occurred.
           Bring original dates and details when they matter clinically.
         </p>

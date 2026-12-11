@@ -1,26 +1,23 @@
-# Lunara
+# Opencycle
 
-> **⚠️ Unfinished — this is a work in progress.**
-> Lunara is not on the App Store or Google Play, and there is no installer to
-> double-click. You build it from this repository and run it on your own phone.
-> Features are landing continuously and things will break. Do not rely on it as
-> your only record of your health data.
+> **Status.** The iPhone app is in review for the App Store. Until it is released, you
+> build Opencycle from this repository and run it on your own phone.
 
 **An open-source, local-first cycle, fertility, pregnancy, and perimenopause companion.**
 
-Lunara ships through native iOS and Android shells powered by Capacitor. Your
+Opencycle ships through native iOS and Android shells powered by Capacitor. Your
 data stays on this phone unless you turn on AI chat or encrypted backup. There
-is no Lunara-hosted database of your health data. AI chat is optional. It sends
+is no Opencycle-hosted database of your health data. AI chat is optional. It sends
 data only after you turn it on (see "AI chat is optional" below), and it sends
 an anonymized summary, never your name, email or birth date. Encrypted backup
 sends a copy that the backup server cannot read.
 
-The App Store name and the name inside the app is **publik Lunara**. The label
-under the icon stays **Lunara**, because a home screen cuts a longer label short
-(`app/src/lib/appName.ts`). The bundle ID, the package and the URL scheme stay
-`app.lunara.mobile`.
+The app's name is **Opencycle**: in the App Store, inside the app and under the
+icon (`app/src/lib/appName.ts`). It was called Lunara until version 0.2.8. The
+repository, the bundle ID, the package and the URL scheme keep the old id
+(`lunara`, `app.lunara.mobile`), so existing installs and their data keep working.
 
-Lunara is an open-source cycle tracker that keeps your health data on your own
+Opencycle is an open-source cycle tracker that keeps your health data on your own
 phone. It has no ads, does not sell data, and you can read every line of its code.
 
 ## Why
@@ -35,11 +32,11 @@ phone. It has no ads, does not sell data, and you can read every line of its cod
 
 ---
 
-## Getting Lunara onto your phone
+## Getting Opencycle onto your phone
 
 ### Android — download the APK directly
 
-The easiest way to get Lunara on an **Android** phone is to download the
+The easiest way to get Opencycle on an **Android** phone is to download the
 pre-built APK from [GitHub Releases](https://github.com/Blueturboguy07/lunara/releases/latest):
 
 1. On your phone, open the Releases page and tap the `.apk` file to download it.
@@ -65,7 +62,7 @@ you have:**
 
 **iPhone + Windows is not possible.** Apple only allows iOS apps to be built and
 signed on macOS with Xcode; there is no supported Windows path, and no amount of
-setup works around it. Your options are to borrow a Mac, or run Lunara as a web
+setup works around it. Your options are to borrow a Mac, or run Opencycle as a web
 app in your phone's browser (`pnpm dev`, then open the printed network URL on
 your phone) — the browser version keeps your data on the phone but has no
 widgets, notifications, or Health integration.
@@ -92,7 +89,7 @@ pnpm --filter @lunara/app native:sync
 iOS and Android projects. **Re-run it after every code change** — the native
 shells load a copied bundle, not your live source.
 
-**AI assistant.** Lunara AI runs on **publik API** by default: no key needed.
+**AI assistant.** Opencycle AI runs on **publik API** by default: no key needed.
 It uses your publik plan; linking your publik account gives some free use to
 try it. The app never shows an amount of money for AI use.
 It shows only the share of the plan limit you used, with a bar, for example
@@ -100,7 +97,7 @@ It shows only the share of the plan limit you used, with a bar, for example
 `remaining_percent` and `resets_at` of `GET /api/v1/wallet`, else from the
 week's used and limit values). Prepaid use has no reset day: it shows "80%
 left" with a bar (from `prepaid_remaining_percent` of `GET /api/v1/wallet`;
-only with an older publik that does not send it, Lunara counts the share on
+only with an older publik that does not send it, Opencycle counts the share on
 the phone against the prepaid amount after the last top-up). The free use shows "60% of your free use left". When publik gives
 no number, it shows "Plan active" or "Plan limit reached". When the limit is reached, AI
 chat says so in plain words, says when the plan resets, and offers "Use my own
@@ -111,7 +108,7 @@ summary of the tracker categories you tick go through publik's servers to the AI
 provider. publik does not store the content of your messages or answers, and
 does not use it for ads, analytics, training, or sale. It keeps billing records
 (model, token counts, cost) without content. Prefer your own provider? Pick Anthropic or OpenAI in AI
-settings and paste your own key. Lunara keeps it in your phone's Keychain or
+settings and paste your own key. Opencycle keeps it in your phone's Keychain or
 Keystore. Your messages then go straight from the phone to that provider, under
 your own account with it, and publik never sees them. Building a private copy? Put
 `VITE_PUBLIK_APP_TOKEN=pat_lunara_…` in `app/.env.native` before
@@ -136,7 +133,7 @@ your own account with it, and publik never sees them. Building a private copy? P
 6. Press **▶ Run**.
 7. The first launch will fail with *"Untrusted Developer."* On your iPhone go to
    **Settings → General → VPN & Device Management**, tap your Apple ID, and tap
-   **Trust**. Then open Lunara again.
+   **Trust**. Then open Opencycle again.
 
 > With a free Apple ID the app stops working after **7 days**. Re-run step 6 to
 > renew it. A paid Developer Program account extends this to a year.
@@ -191,8 +188,8 @@ run `pnpm test` before touching any prediction math.
 
 ## The AI companion is optional, adults-only, and publik API by default
 
-Lunara works fully without AI, and the companion is never offered under 18.
-Lunara knows only the birth year, so the companion opens when the current year
+Opencycle works fully without AI, and the companion is never offered under 18.
+Opencycle knows only the birth year, so the companion opens when the current year
 minus the birth year is 19 or more (an 18-year-old born late in the year waits
 until January 1).
 When it is on, answers come from one of three places:
@@ -211,7 +208,7 @@ When it is on, answers come from one of three places:
   key (`sk-ant-…`).
 
 A chat goes to one provider only: when you change the provider or its base URL,
-Lunara AI starts a new chat and sends none of the earlier messages to the new
+Opencycle AI starts a new chat and sends none of the earlier messages to the new
 provider.
 
 Choosing publik never touches a key you pasted, and choosing your own key never
@@ -232,38 +229,33 @@ no balance and reads nothing.
 
 ## Sign in with publik
 
-Lunara opens with **Sign in with publik**, before onboarding, the PIN lock and
-the tabs. The link opens publik's bare sign-in page in the in-app browser
-(Safari view on iPhone, a Custom Tab on Android): the app adds `in_app=1` to the
-`claim_url` from publik, and publik shows its in-app page with no site
-navigation, footer, prices or plan links. On iPhone the in-app browser closes by
-itself when the sign-in is done. While Lunara is in the foreground it checks the sign-in every
-3 seconds; it stops in the background and checks again at once when you come
-back. Then onboarding asks your age. After that, an adult picks **Get a plan**,
-**Connect your plan** or **Use my own key** (a person under 18 never sees this
-screen); "Use my own key" keeps the Anthropic / OpenAI paths above exactly as
-they were. "Use my own AI key" opens the key entry in Lunara AI at once and
-changes no setting until you save a key. You can change the choice later in
-Settings → publik.
+Opencycle opens with **Sign in with publik**, before onboarding, the PIN lock and
+the tabs. The screen says: "This app uses your publik account. Tap Sign in with
+publik and sign in here. No browser opens." The sign-in runs inside the app:
+publik's page `/embed/claim/<CODE>` shows in a frame over Opencycle's own screen
+(`app/src/components/PublikSignInFrame.tsx`). You sign in with a code from your
+email or with your password. The page shows no plan and no price on a phone.
+When it is done, the frame closes by itself and Opencycle reads your sign-in from
+publik. **Close** ends the frame at any time. No browser and no browser sheet
+opens. There is no plan screen after the sign-in. "Use my own key" keeps the
+Anthropic / OpenAI paths above exactly as they were.
 
-**Purchase links follow the App Store storefront** (`app/src/lib/storefront.ts`).
-The iOS app reads the storefront country from StoreKit (`appStoreStorefront` in
-`LunaraNativePlugin.swift`).
+**publik AI and purchase links follow the App Store storefront**
+(`app/src/lib/storefront.ts`). The iOS app reads the storefront country from
+StoreKit (`appStoreStorefront` in `LunaraNativePlugin.swift`).
 
 | Storefront | What the app shows |
 |---|---|
-| United States (`USA`) | **Get a plan**, the top-up links and the prices, as built. |
-| Every other country, or unknown (no StoreKit answer, Android, a browser) | No purchase link, no purchase button, no price. The app says: To get a plan, search for "publik" on Google. |
-
-**Connect your plan** and **Use my own key** stay on every storefront. The
-Android app has no storefront reading, so it shows no purchase links.
+| United States (`USA`) | Opencycle AI on publik API. When the account has no AI use left: "AI features are not available on this account right now." and one button, **Get a plan on publikhq.com**, which opens Safari outside the app. |
+| Every other country, or unknown (no StoreKit answer) | No publik AI use, no purchase link or button, no price, no plan words. Opencycle AI works with your own Anthropic or OpenAI key. |
+| Android, a browser build | publik AI as before; no purchase link or button. |
 
 Build settings (one environment value each at `pnpm build:native` time,
 `src/lib/buildFlags.ts`):
 
 | Setting | Values | Effect |
 |---|---|---|
-| `PUBLIK_GATE_MODE` | `required` (default), `optional` | `optional`: the tracker opens with no sign-in wall. Lunara asks for Sign in with publik (with "Not now") only when you open Lunara AI or tap Settings → publik → Sign in with publik. Usage counting starts only after sign-in. For test builds only: a release build (`LUNARA_RELEASE=1`) and an Xcode Release archive refuse `optional`, so the App Store app always has the gate. |
+| `PUBLIK_GATE_MODE` | `required` (default), `optional` | `optional`: the tracker opens with no sign-in wall. Opencycle asks for Sign in with publik (with "Not now") only when you open Opencycle AI or tap Settings → publik → Sign in with publik. Usage counting starts only after sign-in. For test builds only: a release build (`LUNARA_RELEASE=1`) and an Xcode Release archive refuse `optional`, so the App Store app always has the gate. |
 | `APP_STORE_BUILD` | unset (default), `1`, `0` | No Claude subscription-token (`claude setup-token`) option. Unset: on in the iOS app, off on Android and the web. `1`: on everywhere. `0`: off everywhere; an Xcode Release archive then fails. Anthropic and OpenAI API keys always work. |
 | `PUBLIK_TEST_HOOKS` | unset (default), `1` | `1`: a test build. The two test hooks below work. A release build (`LUNARA_RELEASE=1`) refuses it. |
 
@@ -277,10 +269,10 @@ The version and the build number come from `app/package.json` (`version`,
 display name (`APP_DISPLAY_NAME`) in `app/ios/App/Lunara.xcconfig`, and a test
 fails when they differ.
 
-- **Offline.** Only the first sign-in needs the network. After that, Lunara
+- **Offline.** Only the first sign-in needs the network. After that, Opencycle
   opens offline: when publik cannot be reached within 5 seconds, the app opens
   with the sign-in it already has. Your cycle data never depended on publik.
-- **Usage counting.** After sign-in, Lunara tries to send only `app_opened` and
+- **Usage counting.** After sign-in, Opencycle tries to send only `app_opened` and
   `active_session`, with the app version, the phone OS and a random per-app ID.
   No health data, no cycle data, no notes, ever. Sign-out stops it. Turn it off
   in Settings → publik → Count my use, or launch with `DO_NOT_TRACK=1` /
@@ -307,31 +299,31 @@ fails when they differ.
     simulator and in an Android emulator.
   - `PUBLIK_TEST_SIGN_IN=1` (iOS simulator: `SIMCTL_CHILD_PUBLIK_TEST_SIGN_IN=1`).
     The gate taps "Sign in with publik" once by itself, and the app prints
-    `publik sheet: opened`, `publik sheet: closed by the app` and `publik
-    sign-in test: passed lunara <version>`. CI runs
-    `.github/scripts/ios-sheet-test.sh` with a fake publik
-    (`.github/scripts/fake-publik.mjs`) that says "claimed" 20 seconds after
-    the sign-in sheet opened. The test fails when the sheet does not close by
-    itself within 5 seconds of the claim.
+    `publik embed: opened`, `publik embed: done` and `publik sign-in test:
+    passed lunara <version>`. CI runs `.github/scripts/ios-embed-test.sh` with
+    a fake publik (`.github/scripts/fake-publik.mjs`) whose embedded page signs
+    in a few seconds after it loads. The test fails when the page does not load
+    in a frame inside the app, when an old browser sign-in page or sheet opens,
+    or when the frame does not close by itself within 5 seconds of the sign-in.
 - **Delete account.** Settings → Danger zone → Delete account says what is
-  deleted (the publik account, for all publik apps), deletes Lunara's publik
+  deleted (the publik account, for all publik apps), deletes Opencycle's publik
   data on this phone, asks separately before it deletes cycle data, then opens
   publik's in-app deletion page (`https://publikhq.com/in-app/delete-account`)
   in the in-app browser. Settings → publik → Sign out signs this phone out and
   keeps your data. Settings → publik → Help and support opens
-  `https://publikhq.com/in-app/support?app=lunara&app_name=publik+Lunara` in
+  `https://publikhq.com/in-app/support?app=lunara&app_name=Opencycle` in
   the in-app browser. Under each AI answer, "Report this answer" opens a card
-  above the message box. You pick a reason, then Lunara opens the same support
+  above the message box. You pick a reason, then Opencycle opens the same support
   page with only the app name and that reason (`reason`, `reason_label`). It
   sends no chat text and no health data. Settings → publik → publik privacy policy opens
   `https://publikhq.com/in-app/privacy` in the in-app browser. The in-app
-  browser opens only these in-app pages; the US-storefront "Get a plan" and
-  top-up links open the normal publik site.
+  browser opens only these in-app pages; the sign-in never uses it. On the US
+  storefront only, "Get a plan on publikhq.com" opens Safari, outside the app.
 - **AI chat is optional.** Without AI chat, your health and cycle data stays
   on this phone (an encrypted backup, if you turn it on, sends a copy that the
   backup server cannot read). Before the first AI chat message to a provider,
-  Lunara shows the screen "AI chat is optional". On publik API it says: "To
-  answer you, Lunara sends your question and an anonymized summary of your
+  Opencycle shows the screen "AI chat is optional". On publik API it says: "To
+  answer you, Opencycle sends your question and an anonymized summary of your
   cycle data to publik (publikhq.com). publik sends it to the AI provider that
   answers: <the companies that publik names; offline, the last list that the
   phone kept>." If the phone never got the list, AI chat on publik API waits
@@ -356,7 +348,7 @@ fails when they differ.
   (`app/src/lib/answerDates.ts`). A date that the AI guesses is left out, with
   a note. The next period and the fertile window in the summary come from the
   same forecast as Today and the Calendar (`app/src/lib/sharedForecast.ts`). Symptoms,
-  moods and events go only when they are values from Lunara's own lists. The
+  moods and events go only when they are values from Opencycle's own lists. The
   publik install key goes in the Authorization header, for billing only. Unit
   tests fail when a name, an email, a birth date or a calendar date reaches the
   request. "Turn on AI chat" sends. "Not now" closes AI chat and sends nothing.
@@ -370,7 +362,7 @@ fails when they differ.
 
 ## Disclaimer
 
-Lunara is not a medical device and does not diagnose, treat, cure, or prevent any condition. Predictions are estimates for informational purposes only and must not be used to prevent pregnancy.
+Opencycle is not a medical device and does not diagnose, treat, cure, or prevent any condition. Predictions are estimates for informational purposes only and must not be used to prevent pregnancy.
 
 ## License
 

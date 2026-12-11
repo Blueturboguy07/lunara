@@ -9,7 +9,8 @@ import {
   prepaidLeft,
   publikBaseUrl,
   publikErrorFrom,
-  publikLinkButtonLabel,
+  AI_NOT_AVAILABLE,
+  PURCHASE_LINK_LABEL,
   publikModelsFrom,
   publikStatusLine,
   publikUrl,
@@ -134,15 +135,14 @@ describe('AI use is a percent of the plan limit, never money (founder rule, Nov 
     }
   })
 
-  it('the limit-reached message: plain words, when it resets, the storefront rule, and "use your own key"', () => {
-    expect(planLimitText(MONDAY, true, NOW)).toBe('Your publik plan limit is reached. It resets Monday. Add a plan or pack at the link below, or use your own key.')
-    expect(planLimitText(MONDAY, false, NOW)).toBe(
-      'Your publik plan limit is reached. It resets Monday. To get a plan, search for "publik" on Google. Or use your own key.',
-    )
-    expect(planLimitText(null, false, NOW)).toBe(
-      'Your publik plan limit is reached. It resets at the start of the next plan period. To get a plan, search for "publik" on Google. Or use your own key.',
-    )
-    expect(notLinkedText(false)).not.toMatch(/link below|https?:/)
+  it('no AI use left: the neutral words (3.1.1), the day to try again, and no price, plan offer or place to buy', () => {
+    expect(AI_NOT_AVAILABLE).toBe('AI features are not available on this account right now.')
+    expect(planLimitText(MONDAY, NOW)).toBe('AI features are not available on this account right now. Try again Monday.')
+    expect(planLimitText(null, NOW)).toBe(AI_NOT_AVAILABLE)
+    expect(notLinkedText()).toBe(AI_NOT_AVAILABLE)
+    for (const text of [planLimitText(MONDAY, NOW), planLimitText(null, NOW), notLinkedText()]) {
+      expect(text).not.toMatch(/link|https?:|plan|pack|google|search|buy|price|\$/i)
+    }
   })
 
   it('no amount of money in any usage line, model label or plan sentence, whatever publik reports', () => {
@@ -190,7 +190,7 @@ describe('publik gateway errors (CONTRACT §1, §12.3)', () => {
     expect(error.kind).toBe('needs_credit')
     expect(error.link).toBe('https://publikhq.com/claim/HK7F-2QWD')
     // Fixed words, never the server's: a server message could name an amount of money.
-    expect(error.message).toBe('This phone is not linked to a publik plan yet. Link it at the link below, or use your own key.')
+    expect(error.message).toBe(AI_NOT_AVAILABLE)
     expect(error.planLimit).toBe(false)
   })
 
@@ -210,7 +210,8 @@ describe('publik gateway errors (CONTRACT §1, §12.3)', () => {
     expect(error.kind).toBe('needs_credit')
     expect(error.link).toBe('https://publikhq.com/dashboard/api/add')
     expect(error.planLimit).toBe(true)
-    expect(error.message).toMatch(/^Your publik plan limit is reached\. It resets /)
+    expect(error.message.startsWith(AI_NOT_AVAILABLE)).toBe(true)
+    expect(error.message).not.toMatch(/link|plan|pack|price|\$/i)
   })
 
   it('402 and 429 week_budget_reached carry resets_at; a server message with money never shows', async () => {
@@ -236,7 +237,7 @@ describe('publik gateway errors (CONTRACT §1, §12.3)', () => {
     )
     expect(error.kind).toBe('needs_credit')
     expect(error.link).toBe('https://publikhq.com/claim/HK7F-2QWD')
-    expect(error.message).toContain('needs a publik account')
+    expect(error.message).toBe('AI features are not available on this account right now. Pick another model, or use your own key.')
   })
 
   it('402 while unlinked: no amount, never a spent starter', async () => {
@@ -265,11 +266,11 @@ describe('publik gateway errors (CONTRACT §1, §12.3)', () => {
     expect(bad.kind).toBe('rejected')
   })
 
-  it('429 daily_cap_reached keeps Retry-After; a plain rate limit has no link', async () => {
+  it('429 daily_cap_reached keeps Retry-After and has no link (a daily cap is not a purchase); a plain rate limit has no link', async () => {
     const capped = await publikErrorFrom(reply(429, { error: { type: 'daily_cap_reached', claim_state: 'anonymous', top_up_url: 'https://publikhq.com/claim/HK7F-2QWD' } }, { 'retry-after': '600' }))
     expect(capped.kind).toBe('rate_limited')
     expect(capped.retryAfterSeconds).toBe(600)
-    expect(capped.link).toBe('https://publikhq.com/claim/HK7F-2QWD')
+    expect(capped.link).toBeNull()
     const busy = await publikErrorFrom(reply(429, { error: { type: 'rate_limit_exceeded', top_up_url: 'https://publikhq.com/claim/HK7F-2QWD' } }, { 'retry-after': '2' }))
     expect(busy.link).toBeNull()
     expect(busy.retryAfterSeconds).toBe(2)
@@ -333,8 +334,8 @@ describe('publik copy (CONTRACT §1 copy rule)', () => {
       publikStatusLine(usageFromBalance(0, 'anonymous'), NOW),
       publikStatusLine(usage({ usedPercent: 40, resetsAt: MONDAY }), NOW),
       PUBLIK_PLAN_SENTENCE,
-      publikLinkButtonLabel('anonymous'),
-      publikLinkButtonLabel('claimed'),
+      PURCHASE_LINK_LABEL,
+      AI_NOT_AVAILABLE,
     ]
     for (const line of lines) {
       for (const pattern of forbidden) expect(line).not.toMatch(pattern)
@@ -346,9 +347,8 @@ describe('publik copy (CONTRACT §1 copy rule)', () => {
     expect(PUBLIK_LINK_STARTER_MICROS).toBe(50_000)
   })
 
-  it('first-run card: the two button states', () => {
-    expect(publikLinkButtonLabel('anonymous')).toBe('Link this phone & pick a plan')
-    expect(publikLinkButtonLabel('claimed')).toBe('Add a plan or pack')
+  it('the one purchase link (US storefront only) has one label, and the first-run card has none', () => {
+    expect(PURCHASE_LINK_LABEL).toBe('Get a plan on publikhq.com')
   })
 })
 
@@ -371,7 +371,7 @@ describe('publik endpoint from the install response (CONTRACT §1 base_url, §2 
   })
 })
 
-describe('adult gate (Lunara knows only the birth year)', () => {
+describe('adult gate (Opencycle knows only the birth year)', () => {
   const now = new Date('2026-09-19T12:00:00')
   it('is true when 19 or more years passed since the birth year; false below, unset or malformed', () => {
     expect(isAdultBirthYear('2007', now)).toBe(true) // 18 or 19 today

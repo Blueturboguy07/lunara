@@ -26,8 +26,9 @@
 # The publik app token comes from the PUBLIK_APP_TOKEN secret at build time
 # (VITE_PUBLIK_APP_TOKEN); every job fails when the secret is empty. It is never printed.
 #
-# The iOS required-gate job also proves that the sign-in sheet closes by itself
-# (.github/scripts/ios-sheet-test.sh with the fake publik .github/scripts/fake-publik.mjs).
+# The iOS required-gate job also proves that Sign in with publik runs in a frame inside
+# the app, that no browser opens, and that the frame closes by itself after the sign-in
+# (.github/scripts/ios-embed-test.sh with the fake publik .github/scripts/fake-publik.mjs).
 #
 # The test hooks of these builds (a fake publik on this computer only):
 #   iOS:     SIMCTL_CHILD_PUBLIK_SELF_TEST=1 xcrun simctl launch <device> app.lunara.mobile
@@ -344,13 +345,13 @@ jobs:
               ;;
           esac
 
-      # The in-app sign-in sheet closes by itself within 5 s of the claim, while it covers the
-      # web view (whose timers stop): a fake publik on this computer says "claimed" 20 s after
-      # the sheet opened. Required gate only (the optional build has no wall at start).
-      - name: Sign-in sheet closes by itself after the claim (fake publik on this computer)
+      # Sign in with publik runs in a frame inside the app (Sec-Fetch-Dest "iframe"), no browser
+      # page and no sheet opens, a message from another source is ignored, and the frame closes
+      # by itself within 5 s of the sign-in. Required gate only (the optional build has no wall at start).
+      - name: Sign-in runs inside the app, no browser (fake publik on this computer)
         if: matrix.gate_mode == 'required'
         timeout-minutes: 8
-        run: bash .github/scripts/ios-sheet-test.sh
+        run: bash .github/scripts/ios-embed-test.sh
 
   # The App Store flags in a simulator app, for blind tests: what Apple's reviewer sees.
   # No test hooks, so no self-test line; the job checks the flags, the signature and

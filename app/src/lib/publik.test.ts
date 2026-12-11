@@ -78,7 +78,8 @@ vi.mock('./publikBuild', () => ({
   publikBuildAvailable: () => /^pat_lunara_[a-z0-9]{32}$/.test(build.token),
 }))
 
-import { activeAiProvider, applyChoiceToAi, cachedAiProviders, disconnectPublik, fetchPublikWallet, provisionPublik, publikAvailable, publikEndpoint, PublikApiError, publikStatusLine } from './publik'
+import { _setStorefrontForTests } from './storefront'
+import { activeAiProvider, cachedAiProviders, disconnectPublik, fetchPublikWallet, provisionPublik, publikAvailable, publikEndpoint, PublikApiError, publikStatusLine } from './publik'
 
 type Call = { url: string; init: RequestInit | undefined }
 
@@ -103,7 +104,7 @@ function mintedReply(overrides: Record<string, unknown> = {}) {
     starting_credit_micros: 0,
     disclosure: {
       version: 1,
-      cost: 'Lunara runs on publik API by default: the AI model behind it is run by a provider that charges per use… A new computer starts at $0.00 and no card is asked for: linking this computer to your publik account gives $0.05 of free use, once, and a plan, a pack or your own key takes it from there; nothing is charged behind your back…',
+      cost: 'Opencycle runs on publik API by default: the AI model behind it is run by a provider that charges per use… A new computer starts at $0.00 and no card is asked for: linking this computer to your publik account gives $0.05 of free use, once, and a plan, a pack or your own key takes it from there; nothing is charged behind your back…',
       data_path: '…',
     },
     ...overrides,
@@ -122,6 +123,8 @@ function fetchSequence(replies: Array<(call: Call) => Response>) {
 }
 
 beforeEach(() => {
+  // The US App Store storefront: publik AI use is allowed there (lib/storefront.ts). Other storefronts: below.
+  _setStorefrontForTests('USA')
   runtime.isNative = true
   runtime.nativePlatform = 'ios'
   vault.store.clear()
@@ -151,6 +154,18 @@ describe('publikAvailable', () => {
     expect(await publikAvailable()).toBe(false)
   })
 
+  it('3.1.1: the iOS app offers publik AI on the US App Store storefront only (an unknown storefront counts as not US)', async () => {
+    expect(await publikAvailable()).toBe(true)
+    for (const storefront of ['CAN', 'GBR', 'JPN', null]) {
+      _setStorefrontForTests(storefront)
+      expect(await publikAvailable()).toBe(false)
+      expect(await activeAiProvider()).not.toBe('publik')
+    }
+    const { fetchImpl, calls } = fetchSequence([() => json(201, mintedReply())])
+    await expect(provisionPublik({ fetchImpl })).rejects.toBeInstanceOf(PublikApiError)
+    expect(calls).toHaveLength(0)
+  })
+
   it('provisionPublik refuses without fetching when publik is unavailable here', async () => {
     build.token = 'pat_lunara_REPLACE_ME'
     const { fetchImpl, calls } = fetchSequence([() => json(201, mintedReply())])
@@ -172,7 +187,7 @@ describe('provisionPublik (CONTRACT §3.2)', () => {
     const body = JSON.parse(String(calls[0].init?.body))
     expect(body.app_token).toBe(build.token)
     expect(body.app_slug).toBe('lunara')
-    expect(body.app_version).toBe('0.2.7') // APP_VERSION, the module's literal
+    expect(body.app_version).toBe('0.2.9') // APP_VERSION, the module's literal
     expect(body.os).toBe('ios')
     expect(body.arch).toBeNull()
     expect(body.device_name).toBe('iPhone')
@@ -444,31 +459,7 @@ describe('disconnectPublik', () => {
   })
 })
 
-describe('applyChoiceToAi (blind test round 2, M2)', () => {
-  it('"Use my own AI key" changes no AI setting: no silent Anthropic, no empty key', async () => {
-    settings.store.clear()
-    settings.writes.length = 0
-    vault.writes.length = 0
-    await applyChoiceToAi('own_key')
-    expect(settings.writes).toEqual([])
-    expect(vault.writes).toEqual([])
-    expect(settings.store.has('aiProvider')).toBe(false)
-
-    settings.store.set('aiProvider', 'publik')
-    await applyChoiceToAi('own_key')
-    expect(settings.store.get('aiProvider')).toBe('publik')
-    expect(settings.writes).toEqual([])
-  })
-
-  it('"Use my publik plan" selects publik API', async () => {
-    settings.store.clear()
-    settings.store.set('aiProvider', 'anthropic')
-    await applyChoiceToAi('publik')
-    expect(settings.store.get('aiProvider')).toBe('publik')
-  })
-})
-
-describe('activeAiProvider: one rule for Lunara AI and the Settings row (round 2, L1)', () => {
+describe('activeAiProvider: one rule for Opencycle AI and the Settings row (round 2, L1)', () => {
   it('publik API in use with no saved provider: the row names publik API, not "add Anthropic key"', async () => {
     expect(await activeAiProvider()).toBe('publik')
   })

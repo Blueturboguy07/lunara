@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Opencycle Android adaptive-icon foreground (108 dp, transparent): the cream open ring
+     inside the 66 dp safe zone. The background is @color/ic_launcher_background (#D64B68). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <path d="M53.25 26.31A22 22 0 1 1 37.69 10.75" fill="none" stroke="#FFFDF9" stroke-width="9" stroke-linecap="round" transform="translate(24.4 24.4) scale(0.925)"/>
+</svg>

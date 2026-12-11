@@ -8432,7 +8432,8 @@ button.card:active {
   transform: scale(0.94);
 }
 
-.quick-action.is-recorded:not(:first-child) .quick-action-circle {
+/* The period action keeps its rose circle when recorded, at any position in the row. */
+.quick-action.is-recorded .quick-action-circle:not(.quick-action-period) {
   color: var(--teal-700);
   background: var(--teal-100);
 }
@@ -8848,7 +8849,7 @@ button.card:active {
 }
 
 /*
- * Blind test round 2, L4: on the first screen of Today, "Log period" sat at the
+ * Blind test round 2, L4: on the first screen of Today, the period action sat at the
  * bottom edge, under the tab bar. On phone heights the hero now gives way, so the
  * quick actions show in full above the tab bar.
  */

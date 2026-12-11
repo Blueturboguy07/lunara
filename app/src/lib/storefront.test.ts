@@ -83,16 +83,37 @@ describe('purchase links follow the App Store storefront', () => {
     expect(s.purchaseLinksAllowed()).toBe(true)
   })
 
-  it('the text outside the US names no price, no link and no button', async () => {
-    const s = await freshStorefront()
-    expect(s.NO_LINK_PLAN_TEXT).toBe('To get a plan, search for "publik" on Google.')
-    for (const text of [s.NO_LINK_PLAN_TEXT]) {
-      expect(text).not.toMatch(/\$|https?:|publikhq\.com|top up|buy|price/i)
-      expect(text).not.toContain('Get a plan') // the US button label
+  it('publik AI use (credit bought outside the app): the iOS app on the US storefront only', async () => {
+    let s = await freshStorefront()
+    expect(s.publikCreditAllowed()).toBe(false) // not read yet: the safe side
+    await s.loadStorefront()
+    expect(s.publikCreditAllowed()).toBe(true)
+    for (const answer of [() => Promise.resolve({ countryCode: 'GBR' }), () => Promise.resolve({ countryCode: 'CAN' }), () => Promise.resolve({ countryCode: null }), () => Promise.reject(new Error('no StoreKit'))]) {
+      bridge.answer = answer
+      s = await freshStorefront()
+      await s.loadStorefront()
+      expect(s.publikCreditAllowed()).toBe(false)
     }
+    // Android and a browser build are not App Store builds: this rule does not change them.
+    runtime.nativePlatform = 'android'
+    s = await freshStorefront()
+    await s.loadStorefront()
+    expect(s.publikCreditAllowed()).toBe(true)
   })
 
-  it('storefront unknown (the simulator answers none): no "Add a plan or pack" button anywhere; the Google sentence instead', async () => {
+  it('the no-credit words are neutral on every storefront: no price, no link, no plan offer, no Google sentence', async () => {
+    const api = await import('./publikApi')
+    expect(api.AI_NOT_AVAILABLE).toBe('AI features are not available on this account right now.')
+    const now = new Date('2026-12-01T12:00:00Z')
+    for (const text of [api.notLinkedText(), api.planLimitText(null, now), api.planLimitText('2026-12-03T00:00:00Z', now)]) {
+      expect(text.startsWith(api.AI_NOT_AVAILABLE)).toBe(true)
+      expect(text).not.toMatch(/\$|https?:|publikhq\.com|top up|buy|price|plan|pack|link|google|search/i)
+    }
+    expect((api as Record<string, unknown>).NO_LINK_PLAN_TEXT).toBeUndefined()
+    expect((await freshStorefront() as Record<string, unknown>).NO_LINK_PLAN_TEXT).toBeUndefined()
+  })
+
+  it('the one purchase link button: US storefront only, only with no AI use left, only with a publikhq.com link', async () => {
     bridge.answer = () => Promise.resolve({ countryCode: null })
     const s = await freshStorefront()
     await s.loadStorefront()
@@ -100,12 +121,16 @@ describe('purchase links follow the App Store storefront', () => {
     expect(allowed).toBe(false)
     const api = await import('./publikApi')
     const needsCredit = { kind: 'needs_credit' as const, link: 'https://publikhq.com/wallet?top_up=1' }
-    expect(api.publikErrorLinkLabel(needsCredit, 'claimed', allowed)).toBeNull()
-    expect(api.publikErrorLinkLabel({ kind: 'rate_limited', link: 'https://publikhq.com/wallet' }, 'claimed', allowed)).toBeNull()
-    expect(api.notLinkedText(allowed)).toContain('To get a plan, search for "publik" on Google.')
-    expect(api.planLimitText(null, allowed)).toContain('To get a plan, search for "publik" on Google.')
-    expect(api.planLimitText(null, allowed)).not.toMatch(/Add a plan|link below/)
-    // The US storefront keeps the button and opens the normal site.
-    expect(api.publikErrorLinkLabel(needsCredit, 'claimed', true)).toBe('Add a plan or pack')
+    const planLimit = { kind: 'rate_limited' as const, link: 'https://publikhq.com/wallet', planLimit: true }
+    expect(api.publikErrorLinkLabel(needsCredit, allowed)).toBeNull()
+    expect(api.publikErrorLinkLabel(planLimit, allowed)).toBeNull()
+    // The US storefront: exactly one button, with one label.
+    expect(api.publikErrorLinkLabel(needsCredit, true)).toBe('Get a plan on publikhq.com')
+    expect(api.publikErrorLinkLabel(planLimit, true)).toBe('Get a plan on publikhq.com')
+    // Not for a daily cap or a busy server, never without publik's own link.
+    expect(api.publikErrorLinkLabel({ kind: 'rate_limited', link: 'https://publikhq.com/wallet' }, true)).toBeNull()
+    expect(api.publikErrorLinkLabel({ kind: 'needs_credit', link: null }, true)).toBeNull()
+    expect(api.publikErrorLinkLabel({ kind: 'needs_credit', link: 'https://example.com/buy' }, true)).toBeNull()
+    expect(api.publikErrorLinkLabel({ kind: 'unreachable', link: 'https://publikhq.com/wallet' }, true)).toBeNull()
   })
 })

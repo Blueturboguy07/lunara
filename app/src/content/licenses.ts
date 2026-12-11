@@ -1,0 +1,8 @@
+/**
+ * Notices that open-source licenses require Lunara to show (Settings > About).
+ * The MIT License of the code Lunara's cycle forecast began from must ship with the app.
+ * Also in THIRD_PARTY_NOTICES.txt at the repository root.
+ */
+export const THIRD_PARTY_NOTICE_TITLE = 'Open-source notices'
+
+export const THIRD_PARTY_NOTICES = "Opencycle's cycle forecast (app/src/engine/cycle.ts) began as a port of code from the Mensinator project.\nMensinator is published under the MIT License. Its notice follows.\n\nMIT License\n\nCopyright (c) 2024 Emma Tellblom\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"

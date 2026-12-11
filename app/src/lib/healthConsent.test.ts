@@ -53,12 +53,12 @@ describe('AI chat is optional: the screen before the first message', () => {
   it('publik: the founder text, with the buttons "Turn on AI chat" and "Not now"', () => {
     expect([CHAT_AGREEMENT_TITLE, ...chatAgreementBody(healthDestination('publik'))].join(' ')).toBe(
       'AI chat is optional ' +
-        'To answer you, Lunara sends your question and an anonymized summary of your cycle data to publik (publikhq.com). publik sends it to the AI provider that answers. It has no name, email or birth date. ' +
+        'To answer you, Opencycle sends your question and an anonymized summary of your cycle data to publik (publikhq.com). publik sends it to the AI provider that answers. It has no name, email or birth date. ' +
         'publik does not store the content of your messages or answers, and does not use it for ads, analytics, training, or sale. It keeps billing records (model, token counts, cost) without content. ' +
         'The AI provider processes your message to answer it, under its own terms.',
     )
     expect(chatAgreementBody(healthDestination('publik', undefined, ['OpenRouter', 'Amazon Web Services', 'OpenAI', 'Google']))[0]).toBe(
-      'To answer you, Lunara sends your question and an anonymized summary of your cycle data to publik (publikhq.com). publik sends it to the AI provider that answers: OpenRouter, Amazon Web Services, OpenAI or Google. It has no name, email or birth date.',
+      'To answer you, Opencycle sends your question and an anonymized summary of your cycle data to publik (publikhq.com). publik sends it to the AI provider that answers: OpenRouter, Amazon Web Services, OpenAI or Google. It has no name, email or birth date.',
     )
     expect(CHAT_AGREEMENT_ACCEPT).toBe('Turn on AI chat')
     expect(CHAT_AGREEMENT_DECLINE).toBe('Not now')
@@ -66,7 +66,7 @@ describe('AI chat is optional: the screen before the first message', () => {
 
   it('your own key: straight to that provider under your own account, and publik never sees it', () => {
     expect(chatAgreementBody(healthDestination('anthropic'))).toEqual([
-      'To answer you, Lunara sends your question and an anonymized summary of your cycle data to Anthropic. It has no name, email or birth date.',
+      'To answer you, Opencycle sends your question and an anonymized summary of your cycle data to Anthropic. It has no name, email or birth date.',
       'It goes straight from this phone to Anthropic, under your own account with Anthropic. publik never sees it.',
       'Anthropic processes your message to answer it, under its own terms.',
     ])
@@ -83,7 +83,7 @@ describe('AI chat is optional: the screen before the first message', () => {
   it('the on-phone sentence keeps "or encrypted backup"; the screen names the only free text', () => {
     expect(DATA_STAYS_ON_PHONE).toBe('Your data stays on this phone unless you turn on AI chat or encrypted backup.')
     expect(CHAT_SENDS_EVERY_TIME).toBe(
-      'With your question, Lunara sends the earlier messages of this chat: up to 16 messages, each cut at 6,000 characters. That is the only free text it sends.',
+      'With your question, Opencycle sends the earlier messages of this chat: up to 16 messages, each cut at 6,000 characters. That is the only free text it sends.',
     )
   })
 

@@ -1,7 +1,7 @@
 /**
- * Loggable-item taxonomy, reconstructed category-by-category from
- * docs/RESEARCH.md §5. Icons are emoji placeholders until the original icon
- * set lands (M5).
+ * Lunara's loggable items: labels and order for each tracker section. Ids are
+ * stored in the database; change a label or the order, never an id. Icons are
+ * emoji placeholders until the original icon set lands (M5).
  */
 import type {
   ActivityEvent,
@@ -22,83 +22,88 @@ export const FLOWS: { id: Flow; label: string; icon: string }[] = [
   { id: 'clots', label: 'Clots', icon: '🩸' },
 ]
 
+/**
+ * Symptom and mood names are stored as written in each daily log and checked
+ * by the AI payload. Change only their order here, never the words.
+ */
 export const SYMPTOMS = [
-  'Cramps',
   'Headache',
   'Migraine',
-  'Tender breasts',
-  'Bloating',
-  'Acne',
-  'Back pain',
-  'Fatigue',
-  'Nausea',
   'Dizziness',
-  'Cravings',
+  'Sore throat',
+  'Tender breasts',
   'Abdominal pain',
+  'Cramps',
   'Ovulation pain',
-  'Constipation',
-  'Diarrhea',
+  'Bloating',
   'Gas',
   'Indigestion',
-  'Swelling',
+  'Nausea',
+  'Constipation',
+  'Diarrhea',
+  'Cravings',
+  'Back pain',
+  'Joint pain',
   'Muscle aches',
-  'Sore throat',
-  'Feverish',
-  'Chills',
+  'Swelling',
   'Frequent urination',
   'Painful urination',
-  'Dry skin',
+  'Acne',
   'Oily skin',
+  'Dry skin',
   'Hair changes',
+  'Fatigue',
+  'Insomnia',
+  'Brain fog',
+  'Feverish',
+  'Chills',
   'Hot flashes',
   'Night sweats',
-  'Brain fog',
-  'Joint pain',
-  'Insomnia',
 ] as const
 
 export const MOODS = [
-  'Calm',
   'Happy',
-  'Energetic',
-  'Sad',
-  'Anxious',
-  'Irritable',
-  'Mood swings',
-  'Low energy',
   'Focused',
   'Confident',
+  'Energetic',
+  'Calm',
   'Sensitive',
-  'Stressed',
-  'Apathetic',
   'Restless',
+  'Stressed',
+  'Anxious',
+  'Irritable',
+  'Sad',
+  'Low energy',
+  'Apathetic',
+  'Mood swings',
 ] as const
 
+/** Ordered from a dry day to the most fertile-type mucus, then other changes. */
 export const DISCHARGES: { id: Discharge; label: string }[] = [
-  { id: 'none', label: 'No discharge' },
-  { id: 'sticky', label: 'Sticky' },
-  { id: 'creamy', label: 'Creamy' },
-  { id: 'egg-white', label: 'Egg white' },
-  { id: 'watery', label: 'Watery' },
-  { id: 'spotting', label: 'Spotting' },
-  { id: 'unusual', label: 'Unusual for me' },
-  { id: 'clumpy-white', label: 'Clumpy white' },
-  { id: 'gray', label: 'Gray' },
+  { id: 'none', label: 'None' },
+  { id: 'sticky', label: 'Sticky, thick' },
+  { id: 'creamy', label: 'Creamy, like lotion' },
+  { id: 'watery', label: 'Thin and watery' },
+  { id: 'egg-white', label: 'Clear and stretchy' },
+  { id: 'spotting', label: 'Light spotting' },
+  { id: 'clumpy-white', label: 'White and clumpy' },
+  { id: 'gray', label: 'Grayish' },
+  { id: 'unusual', label: 'Different from usual' },
 ]
 
 export const SEX_OPTIONS: { id: IntimacyEvent; label: string }[] = [
-  { id: 'no-sex', label: "Didn't have sex" },
-  { id: 'protected', label: 'Protected sex' },
-  { id: 'unprotected', label: 'Unprotected sex' },
+  { id: 'protected', label: 'Sex with protection' },
+  { id: 'unprotected', label: 'Sex without protection' },
   { id: 'oral', label: 'Oral sex' },
   { id: 'anal', label: 'Anal sex' },
+  { id: 'sensual-touch', label: 'Intimate touch' },
   { id: 'masturbation', label: 'Masturbation' },
-  { id: 'sensual-touch', label: 'Sensual touch' },
-  { id: 'sex-toys', label: 'Sex toys' },
+  { id: 'sex-toys', label: 'Sex toy' },
   { id: 'orgasm', label: 'Orgasm' },
-  { id: 'neutral-drive', label: 'Neutral sex drive' },
-  { id: 'high-drive', label: 'High sex drive' },
-  { id: 'low-drive', label: 'Low sex drive' },
+  { id: 'no-sex', label: 'No sexual activity' },
+  { id: 'high-drive', label: 'More desire than usual' },
+  { id: 'neutral-drive', label: 'Usual desire' },
+  { id: 'low-drive', label: 'Less desire than usual' },
 ]
 
 export const SYMPTOM_SEVERITIES: { id: SymptomSeverity; label: string }[] = [
@@ -114,10 +119,10 @@ export const SYMPTOM_IMPAIRMENTS: { id: SymptomImpairment; label: string }[] = [
 ]
 
 export const PREGNANCY_TEST_RESULTS: { id: PregnancyTestResult; label: string }[] = [
-  { id: 'not-taken', label: "Didn't take a test" },
   { id: 'positive', label: 'Positive' },
+  { id: 'faint', label: 'Light second line' },
   { id: 'negative', label: 'Negative' },
-  { id: 'faint', label: 'Faint line' },
+  { id: 'not-taken', label: 'No test today' },
 ]
 
 export const DIGESTION_EVENTS: { id: DigestionEvent; label: string }[] = [
@@ -144,18 +149,22 @@ export const ACTIVITY_EVENTS: { id: ActivityEvent; label: string }[] = [
   { id: 'stretching', label: 'Stretching' },
 ]
 
+/**
+ * The labels are also copied into the daily log's `events` text and checked by
+ * the AI payload. Change only the order here, never the words.
+ */
 export const LIFESTYLE_EVENTS: { id: LifestyleEvent; label: string }[] = [
-  { id: 'travel', label: 'Travel' },
   { id: 'stress', label: 'Stress' },
+  { id: 'illness-injury', label: 'Illness or injury' },
+  { id: 'travel', label: 'Travel' },
+  { id: 'caffeine', label: 'Caffeine' },
+  { id: 'alcohol', label: 'Alcohol' },
+  { id: 'social-time', label: 'Social time' },
+  { id: 'time-outdoors', label: 'Time outdoors' },
+  { id: 'breathing-exercises', label: 'Breathing exercises' },
   { id: 'meditation', label: 'Meditation' },
   { id: 'journaling', label: 'Journaling' },
   { id: 'kegel-exercises', label: 'Kegel exercises' },
-  { id: 'breathing-exercises', label: 'Breathing exercises' },
-  { id: 'illness-injury', label: 'Illness or injury' },
-  { id: 'alcohol', label: 'Alcohol' },
-  { id: 'caffeine', label: 'Caffeine' },
-  { id: 'social-time', label: 'Social time' },
-  { id: 'time-outdoors', label: 'Time outdoors' },
 ]
 
 export interface TrackerGroup {

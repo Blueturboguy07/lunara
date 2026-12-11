@@ -1,0 +1,19 @@
+# Log one period day on Today: pick the day in the date strip, open "Period", pick the flow, save.
+# Env: DAY (the strip label, "Monday, November 23"), FLOW ("Light", "Medium" or "Heavy").
+appId: app.lunara.mobile
+---
+- tapOn: "${DAY}.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Period"
+    leftOf: "Intimacy"
+- waitForAnimationToEnd
+- tapOn: "${FLOW}"
+# The save button is the last item of the sheet, under every tracker section.
+- scrollUntilVisible:
+    element: "Save.*check-in"
+    direction: DOWN
+    speed: 90
+    timeout: 120000
+- tapOn: "Save.*check-in"
+- waitForAnimationToEnd

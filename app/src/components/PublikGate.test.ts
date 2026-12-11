@@ -3,22 +3,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 /** The wall's own promise: a failure is never cached, and a sign-out makes the wall ask again. */
 
 vi.mock('../native/runtime', () => ({ isNative: false, nativePlatform: 'web' }))
-vi.mock('@capacitor/browser', () => ({ Browser: { open: async () => undefined } }))
+const browser = vi.hoisted(() => ({ opened: [] as string[] }))
+vi.mock('@capacitor/browser', () => ({
+  Browser: {
+    open: async ({ url }: { url: string }) => {
+      browser.opened.push(url)
+    },
+  },
+}))
 
 const gate = vi.hoisted(() => ({
   results: [] as Array<'fail' | 'pass'>,
   calls: 0,
-  choice: null as 'publik' | 'own_key' | null,
-  applied: [] as string[],
+  // When set, the gate shows this page in the sign-in frame first and records how the frame ended.
+  frameUrl: '',
+  frameResults: [] as string[],
 }))
 vi.mock('../lib/publik', () => ({
-  applyChoiceToAi: async (choice: string) => {
-    gate.applied.push(choice)
-  },
-  ensureSignedIn: async () => {
+  ensureSignedIn: async (ui: { signIn(url: string): Promise<string> }) => {
     gate.calls++
+    if (gate.frameUrl) gate.frameResults.push(await ui.signIn(gate.frameUrl))
     if (gate.results.shift() === 'fail') throw Object.assign(new Error('Transaction aborted'), { name: 'AbortError' })
-    return { key: 'pk_live_x', wallet: null, choice: gate.choice, chosenNow: gate.choice !== null, offline: false }
+    return { key: 'pk_live_x', wallet: null, choice: null, offline: false }
   },
   gateScreen: (id: string, _w: unknown, note: string | null, message?: string) => ({
     id,
@@ -29,22 +35,23 @@ vi.mock('../lib/publik', () => ({
   }),
   needsSignInOnDemand: async () => false,
   onPublikSignOut: () => () => undefined,
-  openPublikSheet: () => undefined,
   openWithoutWall: async () => undefined,
   problemText: (error: unknown) =>
-    error instanceof Error && error.name === 'AbortError' ? 'Lunara could not read its data on this phone. Tap Retry.' : undefined,
+    error instanceof Error && error.name === 'AbortError' ? 'Opencycle could not read its data on this phone. Tap Retry.' : undefined,
   signInOnDemand: async () => null,
+  testLine: () => undefined,
 }))
 
 import { useApp } from '../state/appStore'
-import { forgetWall, passWall, startWall } from './PublikGate'
+import { _signInFrameForTests, forgetWall, passWall, startWall } from './PublikGate'
 
 beforeEach(() => {
   forgetWall()
   gate.results = []
   gate.calls = 0
-  gate.choice = null
-  gate.applied = []
+  gate.frameUrl = ''
+  gate.frameResults = []
+  browser.opened = []
   useApp.setState({ assistantOpen: false, aiKeyEntry: false })
 })
 
@@ -57,7 +64,7 @@ describe('the wall never freezes', () => {
       return 'retry'
     })
     expect(result).toMatchObject({ key: 'pk_live_x' })
-    expect(shown).toEqual([{ id: 'unreachable', body: 'Lunara could not read its data on this phone. Tap Retry.' }])
+    expect(shown).toEqual([{ id: 'unreachable', body: 'Opencycle could not read its data on this phone. Tap Retry.' }])
     expect(JSON.stringify(shown)).not.toContain('Transaction aborted')
     expect(gate.calls).toBe(2)
   })
@@ -79,17 +86,34 @@ describe('the wall never freezes', () => {
   })
 })
 
-describe('"Use my own AI key" on the plan screen (blind test round 2, M2)', () => {
-  it('opens Lunara AI on the key entry', async () => {
-    gate.choice = 'own_key'
-    await passWall(async () => 'retry')
-    expect(useApp.getState()).toMatchObject({ assistantOpen: true, aiKeyEntry: true })
+describe('Sign in with publik: the frame inside the app', () => {
+  it('signIn shows publik\'s page in the frame and waits; the frame\'s end resolves it; no browser opens', async () => {
+    gate.frameUrl = 'https://publikhq.com/embed/claim/abc'
+    const run = passWall(async () => 'retry')
+    await Promise.resolve()
+    await Promise.resolve()
+    const open = _signInFrameForTests()
+    expect(open?.url).toBe('https://publikhq.com/embed/claim/abc')
+    open!.end('done')
+    await expect(run).resolves.toMatchObject({ key: 'pk_live_x' })
+    expect(gate.frameResults).toEqual(['done'])
+    expect(_signInFrameForTests()).toBeNull()
+    expect(browser.opened).toEqual([])
   })
 
-  it('"Use my publik plan" does not open the key entry', async () => {
-    gate.choice = 'publik'
+  it('Close ends the frame with "closed"', async () => {
+    gate.frameUrl = 'https://publikhq.com/embed/claim/abc'
+    const run = passWall(async () => 'retry')
+    await Promise.resolve()
+    await Promise.resolve()
+    _signInFrameForTests()!.end('closed')
+    await run
+    expect(gate.frameResults).toEqual(['closed'])
+    expect(_signInFrameForTests()).toBeNull()
+  })
+
+  it('no plan step after the wall: the app does not open Opencycle AI or the key entry by itself', async () => {
     await passWall(async () => 'retry')
-    expect(gate.applied).toEqual(['publik'])
     expect(useApp.getState()).toMatchObject({ assistantOpen: false, aiKeyEntry: false })
   })
 })

@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Opencycle open ring (app/brand/opencycle-adaptive-foreground.svg). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="64"
-    android:viewportHeight="64">
+    android:viewportWidth="108"
+    android:viewportHeight="108">
     <group
-        android:pivotX="32"
-        android:pivotY="32"
-        android:scaleX="0.72"
-        android:scaleY="0.72">
+        android:translateX="24.4"
+        android:translateY="24.4"
+        android:scaleX="0.925"
+        android:scaleY="0.925">
         <path
-            android:fillColor="#FFFDF9"
-            android:pathData="M49.2,5.8C39.1,9.4 31.9,19.1 31.9,30.5c0,12.3 8.7,22.6 20.3,25A28.8,28.8 0,0 1,32 63C14.9,63 1,49.1 1,32S14.9,1 32,1c6.3,0 12.2,1.9 17.2,4.8Z" />
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFDF9"
+            android:strokeWidth="9"
+            android:strokeLineCap="round"
+            android:pathData="M53.25,26.31A22,22 0,1 1,37.69,10.75" />
     </group>
 </vector>

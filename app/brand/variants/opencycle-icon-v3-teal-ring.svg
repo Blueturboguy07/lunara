@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Opencycle icon, variant 3 ("ring and day"): a cream open ring on Opencycle's teal, with a
+     rose dot (today) in the wider gap. Not wired into the app. To use it, copy it over
+     opencycle-app-icon.svg and run render-icons.py. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="opencycle-teal-bg" cx="0.24" cy="0.16" r="1.08">
+      <stop offset="0" stop-color="#45A29F"/>
+      <stop offset="1" stop-color="#216F70"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#opencycle-teal-bg)"/>
+  <g transform="translate(160 160) scale(11)">
+    <path d="M54 32.38A22 22 0 1 1 31.62 10" fill="none" stroke="#FFFDF9" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="47.56" cy="16.44" r="5.2" fill="#F6B4BD"/>
+  </g>
+</svg>

@@ -47,7 +47,7 @@ export async function collectExport(): Promise<ExportPayload> {
 }
 
 export async function applyImport(payload: ExportPayload): Promise<number> {
-  if (payload.app !== 'lunara' || payload.v !== 1) throw new Error('Not a Lunara export file')
+  if (payload.app !== 'lunara' || payload.v !== 1) throw new Error('Not an Opencycle export file')
   await db.transaction('rw', db.dailyLogs, db.settings, db.contentBookmarks, async () => {
     await db.dailyLogs.bulkPut(payload.dailyLogs)
     await db.settings.bulkPut(payload.settings.filter((s) => !SECRET_KEYS.includes(s.key)))

@@ -246,7 +246,7 @@ export function LogSheet({
   const visibleSymptoms = filteredStrings(query, 'Symptoms severity routine impact', SYMPTOMS)
   const visibleMoods = filteredStrings(query, 'Mood', MOODS)
   const visibleDischarges = filteredOptions(query, 'Discharge', DISCHARGES)
-  const visibleIntimacy = filteredOptions(query, 'Sex and sex drive intimacy', SEX_OPTIONS)
+  const visibleIntimacy = filteredOptions(query, 'Intimacy and desire sex drive', SEX_OPTIONS)
   const visiblePregnancyTests = filteredOptions(
     query,
     'Pregnancy test fertility',
@@ -327,8 +327,8 @@ export function LogSheet({
           {draft.flow && (
             <div className="muted" role="status">
               {dayBefore?.flow
-                ? 'Lunara marks this day as a period day.'
-                : 'Lunara marks this day as the first day of your period.'}
+                ? 'Opencycle marks this day as a period day.'
+                : 'Opencycle marks this day as the first day of your period.'}
             </div>
           )}
         </div>
@@ -449,7 +449,7 @@ export function LogSheet({
 
       {isVisible('intimacy') && visibleIntimacy.length > 0 && (
         <div id="tracker-intimacy" className="tracker-section" style={sectionStyle('intimacy')}>
-          <div className="section-label">Sex &amp; drive</div>
+          <div className="section-label">Intimacy &amp; desire</div>
           <div className="muted">Choose every item that applies. Your data stays on this phone unless you turn on AI chat or encrypted backup.</div>
           <div className="chip-wrap">
             {visibleIntimacy.map((s) => (
