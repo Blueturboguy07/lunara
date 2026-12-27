@@ -2,6 +2,7 @@ import { Browser } from '@capacitor/browser'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { BugButton } from '../components/BugButton'
 import {
   generateRecoveryCode,
   hashPin,
@@ -840,7 +841,10 @@ export function Settings() {
 
   return (
     <div className="page">
-      <h1>Settings</h1>
+      <header className="settings-header">
+        <h1>Settings</h1>
+        <BugButton page="Settings" />
+      </header>
       {/*
         The message shows at the bottom of the screen, above the tab bar, so it is
         on screen wherever the person tapped (blind test L5: "Ask again" showed its

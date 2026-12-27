@@ -90,6 +90,10 @@ describe('the iOS privacy manifest: what the App Store label is built from', () 
       { type: 'Health', linked: false, tracking: false },
       { type: 'SensitiveInfo', linked: false, tracking: false },
       { type: 'OtherUserContent', linked: false, tracking: false },
+      // Report a Bug (lib/bugReport.ts): the text, the optional address and the optional screenshots.
+      { type: 'CustomerSupport', linked: true, tracking: false },
+      { type: 'EmailAddress', linked: true, tracking: false },
+      { type: 'PhotosorVideos', linked: true, tracking: false },
     ])
     expect(manifest).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/)
     expect(manifest).toMatch(/<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/)

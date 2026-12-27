@@ -1,0 +1,8 @@
+<!-- The bug in the menu of the app's icon: 48 dp with its own background, because the launcher has no colors of the app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#F1E7DC" android:pathData="M24 2a22 22 0 1 1 0 44a22 22 0 1 1 0-44Z" />
+    <group android:translateX="12" android:translateY="12">
+        <path android:strokeColor="#2B2024" android:strokeWidth="1.75" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M8 12a4 4 0 0 1 8 0v4a4 4 0 0 1-8 0Z M12 12v8 M9.5 8.3a2.5 2.5 0 0 1 5 0 M8 14H3.5 M20.5 14H16 M8.3 10.8 5 8.5 M15.7 10.8 19 8.5 M8.5 17.8 5.5 20 M15.5 17.8l3 2.2" />
+    </group>
+</vector>

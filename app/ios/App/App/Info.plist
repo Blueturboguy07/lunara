@@ -17,6 +17,19 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Opencycle opens the camera only when you choose Take Photo for a bug report.</string>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>report-a-bug</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Report a Bug</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>ladybug</string>
+		</dict>
+	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Use Face ID to unlock your private Opencycle data.</string>
 	<key>NSHealthShareUsageDescription</key>

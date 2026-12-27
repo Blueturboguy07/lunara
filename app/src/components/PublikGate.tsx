@@ -14,6 +14,7 @@ import {
   type GateScreen,
   type GateUI,
 } from '../lib/publik'
+import { BugButton } from './BugButton'
 import { LunaraMark } from './LunaraMark'
 import { PublikSignInFrame } from './PublikSignInFrame'
 
@@ -177,6 +178,7 @@ function SignInFrameHost() {
 function GateCard({ screen, busy, press, overlay }: { screen: GateScreen; busy: boolean; press: (action: GateAction) => void; overlay?: boolean }) {
   return (
     <main className={`startup-failure-shell publik-gate${overlay ? ' publik-gate-overlay' : ''}`} role={overlay ? 'dialog' : undefined} aria-modal={overlay ? true : undefined}>
+      <BugButton page="Sign in" corner />
       <div className="page startup-failure-page">
         <section className="card startup-failure-card publik-gate-card" aria-live="polite">
           <span className="startup-failure-mark" aria-hidden="true">

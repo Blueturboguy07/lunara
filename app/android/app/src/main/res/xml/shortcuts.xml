@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Report a Bug" in the menu of the app's icon (long press). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/ic_publik_bug_shortcut"
+        android:shortcutId="report-a-bug"
+        android:shortcutShortLabel="@string/publik_report_a_bug">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="app.lunara.mobile.ReportShortcut"
+            android:targetPackage="app.lunara.mobile" />
+    </shortcut>
+</shortcuts>

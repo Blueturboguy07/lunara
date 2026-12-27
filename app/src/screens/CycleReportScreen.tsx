@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type CSSProperties } from 'react'
+import { BugButton } from '../components/BugButton'
 import { db, getPeriodStarts } from '../db/schema'
 import { buildCycleReport } from '../engine/patterns'
 import { completedCycles } from '../engine/stats'
@@ -40,11 +41,12 @@ export function CycleReportScreen({ onBack }: CycleReportScreenProps) {
 
   return (
     <div className="health-overlay">
-      <header className="health-topbar">
+      <header className="health-topbar health-topbar-two">
         <button className="health-icon-button" onClick={onBack} aria-label="Close cycle report">
           ‹
         </button>
         <div className="health-topbar-title">Private cycle report</div>
+        <BugButton />
         <button
           className="health-icon-button"
           onClick={() => void exportReport()}

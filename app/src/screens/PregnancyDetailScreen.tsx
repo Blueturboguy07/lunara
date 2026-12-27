@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { BugButton } from '../components/BugButton'
 import {
   PREGNANCY_CHECKLISTS,
   PREGNANCY_FAQS,
@@ -94,7 +95,7 @@ export function PregnancyDetailScreen({ dating, lmp, onBack }: PregnancyDetailSc
             ‹
           </button>
           <div className="health-topbar-title">Pregnancy</div>
-          <span />
+          <BugButton />
         </header>
         <div className="health-scroll">
           <main className="health-canvas">
@@ -118,7 +119,7 @@ export function PregnancyDetailScreen({ dating, lmp, onBack }: PregnancyDetailSc
           ‹
         </button>
         <div className="health-topbar-title">Pregnancy guide</div>
-        <span />
+        <BugButton />
       </header>
 
       <div className="health-scroll">

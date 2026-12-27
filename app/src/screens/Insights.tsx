@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
+import { BugButton } from '../components/BugButton'
 import { ARTICLES } from '../content/articles'
 import { db, getSetting, SK, type Goal } from '../db/schema'
 import { isAdultBirthYear } from '../lib/publikApi'
@@ -56,6 +57,7 @@ export function Insights() {
   return (
     <div className="page insights-page">
       <header className="page-title-block">
+        <BugButton page="Learn" />
         <span className="page-kicker">Knowledge for your season</span>
         <h1>Read, ask, notice</h1>
         <p>Calm explanations for the questions that rarely fit into a search bar.</p>

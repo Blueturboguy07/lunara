@@ -90,7 +90,7 @@ type FetchLike = typeof fetch
 
 export const APP_SLUG = "lunara"
 /** Mirrors app/package.json `version` and PUBLIK_BUILD.appVersion; publikBuild.test.ts pins all three equal. */
-export const APP_VERSION = "0.2.9"
+export const APP_VERSION = "0.2.10"
 /** Lunara AI (adults only) calls a model, so the gate asks how to pay for it. */
 export const USES_AI = true
 const PUBLIK_ORIGIN = 'https://publikhq.com'
@@ -1059,6 +1059,11 @@ export function accountDeletionUrl(): string {
 /** publik's privacy policy. */
 export function publikPrivacyUrl(): string {
   return `${origin()}/in-app/privacy`
+}
+
+/** Where "Report a Bug" sends a report (lib/bugReport.ts): publikhq.com/api/report. */
+export function bugReportUrl(): string {
+  return `${origin()}/api/report`
 }
 
 /** The reasons a person can pick for "Report this answer" (App Store rule 1.2). Only the id leaves the phone. */
