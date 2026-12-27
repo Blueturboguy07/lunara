@@ -76,7 +76,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     /// (src/native/runtime.ts) and keeps it until the page listens, also when the app was closed.
     func application(_ application: UIApplication, performActionFor item: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
         window?.rootViewController?.loadViewIfNeeded()
-        completionHandler(ApplicationDelegateProxy.shared.application(application, open: URL(string: "lunara://report-a-bug")!, options: [:]))
+        completionHandler(ApplicationDelegateProxy.shared.application(application, open: URL(string: "publik-report://open")!, options: [:]))
     }
 
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {

@@ -17,7 +17,7 @@ public class ReportShortcut extends Activity {
         // First a normal start: Android repeats the first intent when the person comes back later from Recents.
         startActivity(getPackageManager().getLaunchIntentForPackage(getPackageName()));
         startActivity(
-            new Intent(Intent.ACTION_VIEW, Uri.parse("lunara://report-a-bug"), this, MainActivity.class)
+            new Intent(Intent.ACTION_VIEW, Uri.parse("publik-report://open"), this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         );
         finish();
