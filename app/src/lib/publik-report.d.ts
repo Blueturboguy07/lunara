@@ -28,7 +28,7 @@ declare global {
     offset?: { top?: number; right?: number }
     /** The publik install key (pk_...), only when the page sends the report itself. */
     key?: string | null | (() => string | null | Promise<string | null>)
-    /** true: `send` adds the publik install key of the person. The page then says so. */
+    /** true: `send` adds the publik install key of the app, also before the sign-in. The page then says so. */
     signedIn?: boolean
     /** Sends the report through the main process or a server of the app. */
     send?: (report: PublikReportData) => Promise<PublikReportAnswer>
