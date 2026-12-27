@@ -21,7 +21,7 @@ const crash = () => sh('logcat -d -b crash | tail -40')
 /** Long press on the icon in the list of all apps, then "Report a Bug". */
 async function iconMenu(name) {
   let item; for (let k = 0; k < 3 && !item; k++) {
-    sh('input keyevent HOME'); await wait(2000); if (k !== 1) { sh('input swipe 540 1250 540 200 250'); await wait(2000) } // 1: the icon on the first screen
+    sh('input keyevent HOME'); await wait(2000); if (k !== 1) { sh(k ? 'input swipe 540 1250 540 200 250' : 'input keyevent KEYCODE_ALL_APPS'); await wait(2000) } // 1: the icon on the first screen; Android 17 did not open the list with the swipe
     let icon; for (let i = 0; i < 6 && !(icon = await find('Opencycle', 1500, { cls: 'TextView' })); i++) { sh('input swipe 540 1400 540 700 400'); await wait(800) }
     if (!icon) { console.log('no icon', JSON.stringify(tree().map(a => a.name).filter(Boolean)).slice(0, 600)); shot('no-icon'); continue }
     sh(`input swipe ${icon.x} ${icon.y} ${icon.x + 1} ${icon.y} 1500`); await wait(900); item = await find(/^Report a Bug/, 5000)
