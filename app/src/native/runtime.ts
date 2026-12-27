@@ -17,9 +17,12 @@ export async function initializeNativeRuntime(): Promise<void> {
   document.documentElement.dataset.runtime = isNative ? nativePlatform : 'web'
   if (!isNative) return
 
+  // Android's web view tells the page the height of the status bar from version 140 on. With an older
+  // one (Android 9 and older stay on 138) the page must start under the bar, or the bar covers its top.
+  const chrome = Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1])
   await Promise.allSettled([
     StatusBar.setStyle({ style: Style.Light }),
-    StatusBar.setOverlaysWebView({ overlay: true }),
+    StatusBar.setOverlaysWebView({ overlay: !(chrome < 140) }),
     Keyboard.setAccessoryBarVisible({ isVisible: true }),
   ])
 
