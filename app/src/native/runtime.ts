@@ -18,7 +18,8 @@ export async function initializeNativeRuntime(): Promise<void> {
   if (!isNative) return
 
   // Android's web view tells the page the height of the status bar from version 140 on. With an older
-  // one (Android 9 and older stay on 138) the page must start under the bar, or the bar covers its top.
+  // one (Android 9 and older stay on 138) the page must start under the bar. If not, the bar covers
+  // the top of the page, and the page does not get smaller when the keyboard opens.
   const chrome = Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1])
   await Promise.allSettled([
     StatusBar.setStyle({ style: Style.Light }),
