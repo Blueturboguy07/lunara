@@ -214,20 +214,28 @@ footer button:disabled, footer button[aria-disabled=true] { opacity: .45; cursor
       go.disabled = !state && draft.text.trim().length < LEAST
       go.setAttribute('aria-disabled', String(go.disabled || state === 'sending'))
     }
-    const keyboard = () => dialog.style.setProperty('--pr-keys', `${view.scale === 1 ? Math.max(0, innerHeight - view.height - view.offsetTop) : 0}px`)
+    // How much of the page the keyboard covers. An old web view on Android does not get smaller and tells nothing: there the
+    // Keyboard plugin of Capacitor sends the height of the keyboard to the window.
+    let tall = innerHeight, wide = innerWidth, keys = 0
+    const keyboard = e => {
+      if (e?.type.startsWith('keyboard')) keys = e.type === 'keyboardDidShow' ? e.keyboardHeight || 0 : 0
+      tall = wide === innerWidth ? Math.max(tall, innerHeight) : innerHeight; wide = innerWidth
+      dialog.style.setProperty('--pr-keys', `${Math.max(0, view?.scale === 1 ? innerHeight - view.height - view.offsetTop : 0, keys - (tall - innerHeight))}px`)
+    }
+    const KEYS = ['keyboardDidShow', 'keyboardDidHide']
     // The keys and clicks of this page are not for the shortcuts of the app.
     for (const type of ['keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut', 'pointerdown', 'mousedown', 'click', 'wheel', 'focusin', 'focusout', 'dragover', 'drop']) host.addEventListener(type, e => e.stopPropagation())
     dialog.addEventListener('paste', e => { if (e.clipboardData.files.length) { e.preventDefault(); addPictures(e.clipboardData.files) } })
     // Without this, a picture that a person drops here replaces the whole window of the app.
     for (const type of ['dragover', 'drop']) dialog.addEventListener(type, e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); if (type === 'drop') addPictures(e.dataTransfer.files) } })
-    const gone = () => { if (page?.dialog === dialog) page = null; host.remove(); view?.removeEventListener('resize', keyboard) }
+    const gone = () => { if (page?.dialog === dialog) page = null; host.remove(); view?.removeEventListener('resize', keyboard); for (const type of KEYS) removeEventListener(type, keyboard) }
     dialog.addEventListener('close', gone) // Escape, and the back key on Android
-    view?.addEventListener('resize', keyboard)
+    view?.addEventListener('resize', keyboard); for (const type of KEYS) addEventListener(type, keyboard)
 
     page = { host, dialog, mail, also, show, gone }
     show(); paint(host, innerWidth / 2, innerHeight / 2)
     document.body.append(host); dialog.showModal()
-    if (matchMedia('(pointer: fine)').matches) what.focus()
+    if (!/ios|android/.test(system) && matchMedia('(pointer: fine)').matches) what.focus() // on a phone it opens the keyboard
     readDevice().then(text => { device = text; also.textContent = details() })
   }
   /** Returns true when the page was open: the back key of a phone then has done its work. */
