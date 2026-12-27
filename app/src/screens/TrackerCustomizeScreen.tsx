@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
+import { BugButton } from '../components/BugButton'
 import {
   DEFAULT_TRACKER_ORDER,
   TRACKER_CATALOG,
@@ -85,7 +86,7 @@ export function TrackerCustomizeScreen({ onBack }: TrackerCustomizeScreenProps) 
           ‹
         </button>
         <div className="health-topbar-title">Customize tracking</div>
-        <span />
+        <BugButton />
       </header>
 
       <div className="health-scroll">

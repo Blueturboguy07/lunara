@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
+import { BugButton } from '../components/BugButton'
 import { DateStrip } from '../components/DateStrip'
 import { LunaraMark } from '../components/LunaraMark'
 import { PREGNANCY_WEEKS } from '../content/pregnancyWeeks'
@@ -924,6 +925,7 @@ function Header({
         <span>{relativeLabel}</span>
         <strong>{selected.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}</strong>
       </div>
+      <BugButton page="Today" />
       <button
         type="button"
         className="icon-button calendar-button"

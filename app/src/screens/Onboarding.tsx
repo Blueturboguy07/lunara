@@ -1,4 +1,5 @@
 import { Children, isValidElement, type ReactNode, useEffect, useMemo, useState } from 'react'
+import { BugButton } from '../components/BugButton'
 import { LunaraMark } from '../components/LunaraMark'
 import { APP_NAME } from '../lib/appName'
 import { PlanUseMeter } from '../components/PlanUseMeter'
@@ -301,9 +302,10 @@ function Frame({
           <div className="lunara-brand-button ob-appbar-mark" aria-label={APP_NAME}>
             <LunaraMark decorative size={24} />
           </div>
-          {showProgress && onSkip
-            ? <button type="button" className="ob-skip" onClick={onSkip}>Skip</button>
-            : <span className="ob-appbar-spacer" aria-hidden="true" />}
+          <div className="ob-appbar-end">
+            <BugButton page="Setup" />
+            {showProgress && onSkip && <button type="button" className="ob-skip" onClick={onSkip}>Skip</button>}
+          </div>
         </header>
         {showProgress && (
           <div className="onboarding-progress">

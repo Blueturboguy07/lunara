@@ -24,8 +24,15 @@ export async function initializeNativeRuntime(): Promise<void> {
   ])
 
   await NativeApp.addListener('backButton', ({ canGoBack }) => {
+    if (PublikReport.closeReport()) return
     if (canGoBack) history.back()
     else void NativeApp.minimizeApp()
+  })
+
+  // "Report a Bug" in the menu of the app's icon (AppDelegate.swift, ReportShortcut.java). Capacitor
+  // keeps the call until this listener is there, so it also works when the app was closed.
+  await NativeApp.addListener('appUrlOpen', ({ url }) => {
+    if (url === 'lunara://report-a-bug') PublikReport.openReport()
   })
 
   await SplashScreen.hide({ fadeOutDuration: 260 })

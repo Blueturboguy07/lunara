@@ -7,6 +7,7 @@ import {
   type BiometricKind,
 } from '../native/biometrics'
 import { useApp } from '../state/appStore'
+import { BugButton } from './BugButton'
 
 export function PinLock() {
   const setLocked = useApp((s) => s.setLocked)
@@ -67,6 +68,7 @@ export function PinLock() {
 
   return (
     <div className="overlay" style={{ zIndex: 60, justifyContent: 'center', gap: 28 }}>
+      <BugButton corner />
       <h2 style={{ textAlign: 'center', fontSize: 22, fontWeight: 800 }}>Enter PIN</h2>
       <div className="pin-dots" style={shake ? { animation: 'fade-in 100ms 3 alternate' } : undefined}>
         {[0, 1, 2, 3].map((i) => (

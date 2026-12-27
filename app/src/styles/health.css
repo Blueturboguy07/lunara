@@ -29,6 +29,11 @@
   min-height: 58px;
 }
 
+/* Two controls at the right: "Report a Bug" and Export. */
+.health-topbar-two {
+  grid-template-columns: 42px 1fr 32px 42px;
+}
+
 .health-topbar-title {
   font-family: 'Avenir Next', Avenir, ui-rounded, sans-serif;
   font-size: 14px;

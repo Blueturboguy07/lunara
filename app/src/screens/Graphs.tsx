@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
+import { BugButton } from '../components/BugButton'
 import { db, getPeriodStarts } from '../db/schema'
 import { buildCycleReport } from '../engine/patterns'
 import { completedCycles, symptomFrequency } from '../engine/stats'
@@ -57,6 +58,7 @@ export function Graphs() {
   return (
     <div className="page trends-page">
       <header className="page-title-block">
+        <BugButton page="Trends" />
         <span className="page-kicker">Your body, over time</span>
         <h1>Your patterns</h1>
         <p>Look for direction, not perfection. Every log adds a little more context.</p>

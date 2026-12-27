@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../native/runtime', () => ({ isNative: false, nativePlatform: 'web' }))
 const browser = vi.hoisted(() => ({ opened: [] as string[] }))
+vi.mock('./BugButton', () => ({ BugButton: () => null }))
 vi.mock('@capacitor/browser', () => ({
   Browser: {
     open: async ({ url }: { url: string }) => {

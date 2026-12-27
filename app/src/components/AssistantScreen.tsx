@@ -86,6 +86,7 @@ import {
 } from '../native/secureVault'
 import { guardAnswerDates, renderAnswerDates } from '../lib/answerDates'
 import { localToday } from '../lib/dates'
+import { BugButton } from './BugButton'
 import { ChatMarkdown } from './ChatMarkdown'
 import { PlanUseMeter } from './PlanUseMeter'
 import { useApp } from '../state/appStore'
@@ -683,6 +684,7 @@ export function AssistantScreen() {
             <h2>Opencycle AI</h2>
           </span>
         </div>
+        <BugButton />
         <button
           className={`icon-button assistant-settings-button ${setupOpen ? 'is-active' : ''}`}
           onClick={() => setSetupOpen((open) => !open)}

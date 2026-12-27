@@ -306,8 +306,38 @@ button.card:active {
   text-transform: uppercase;
 }
 
+/* "Report a Bug" (components/BugButton.tsx): 32 px, with a touch area of 44 px. */
+.bug-button {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  display: grid;
+  place-self: center;
+}
+
+/* A page with no bar at the top: the sign-in, the PIN lock, the error page. */
+.bug-button-corner {
+  position: absolute;
+  z-index: 16;
+  top: calc(var(--safe-top) + 12px);
+  right: 16px;
+}
+
 .page-title-block {
+  position: relative;
   padding: 18px 2px 3px;
+}
+
+.page-title-block .bug-button {
+  position: absolute;
+  top: 6px;
+  right: 0;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .page-title-block .page-kicker {
@@ -624,6 +654,24 @@ button.card:active {
   font-size: 21px;
 }
 
+/* Five controls in one bar: the longest title, "September 2026", stays on one line at 360 px. */
+.calendar-head {
+  padding-right: 10px;
+  padding-left: 10px;
+  gap: 6px;
+}
+
+.calendar-head .calendar-title-button {
+  min-width: 0;
+  flex: 1;
+}
+
+.calendar-head .calendar-title-button h2 {
+  flex: 0 1 auto;
+  font-size: clamp(17px, 4.8vw, 21px);
+  white-space: nowrap;
+}
+
 .calendar-title-button > span {
   margin-top: 2px;
   color: var(--rose-600);
@@ -735,11 +783,12 @@ button.card:active {
 .today-header {
   min-height: 50px;
   display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  grid-template-columns: 44px 1fr 44px 44px;
   align-items: center;
 }
 
 .today-heading {
+  margin-left: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -7087,8 +7136,15 @@ button.card:active {
 .page.onboarding .ob-appbar {
   min-height: 50px;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-columns: 84px minmax(0, 1fr) 84px;
   align-items: center;
+  gap: 8px;
+}
+
+.page.onboarding .ob-appbar-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 

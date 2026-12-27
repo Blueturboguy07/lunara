@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState, type CSSProperties } from 'react'
+import { BugButton } from '../components/BugButton'
 import {
   PERIMENOPAUSE_RELIEF,
   PERIMENOPAUSE_SOURCES,
@@ -81,7 +82,7 @@ export function PerimenopauseScreen({ onBack }: PerimenopauseScreenProps) {
           ‹
         </button>
         <div className="health-topbar-title">Midlife changes</div>
-        <span />
+        <BugButton />
       </header>
 
       <div className="health-scroll">

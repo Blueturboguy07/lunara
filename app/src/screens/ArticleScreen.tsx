@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { BugButton } from '../components/BugButton'
 import { articleBySlug } from '../content/articles'
 import { db } from '../db/schema'
 import { localToday } from '../lib/dates'
@@ -21,6 +22,7 @@ export function ArticleScreen({ slug, onClose }: { slug: string; onClose: () => 
           ‹
         </button>
         <h2>{article.category}</h2>
+        <BugButton />
         <button className="back-btn" onClick={toggleSave} aria-label="Save">
           {saved ? '★' : '☆'}
         </button>

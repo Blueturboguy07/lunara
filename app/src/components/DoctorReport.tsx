@@ -31,6 +31,7 @@ import {
 import { formatShort, localToday } from '../lib/dates'
 import { exportCurrentReport } from '../native/reportExport'
 import { useApp } from '../state/appStore'
+import { BugButton } from './BugButton'
 import '../styles/reports.css'
 
 function countItems(values: string[][]): { name: string; count: number }[] {
@@ -146,6 +147,7 @@ export function DoctorReport() {
           ‹
         </button>
         <h2>Doctor’s report</h2>
+        <BugButton />
         <button className="back-btn" onClick={() => void exportReport()} aria-label="Export report">
           ⎙
         </button>

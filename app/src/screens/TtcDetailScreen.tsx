@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { BugButton } from '../components/BugButton'
 import { TTC_GUIDE, TTC_SOURCES } from '../content/ttcGuide'
 import { db, getOvulations, getPeriodStarts, getSetting, SK } from '../db/schema'
 import { addDays, predict } from '../engine/cycle'
@@ -36,7 +37,7 @@ export function TtcDetailScreen({ onBack }: TtcDetailScreenProps) {
           ‹
         </button>
         <div className="health-topbar-title">Trying to conceive</div>
-        <span />
+        <BugButton />
       </header>
 
       <div className="health-scroll">

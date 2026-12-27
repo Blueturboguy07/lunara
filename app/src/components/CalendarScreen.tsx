@@ -5,6 +5,7 @@ import { addDays, type Prediction } from '../engine/cycle'
 import { localToday, monthLabel } from '../lib/dates'
 import { forecastDayKind, forecastOn, readForecastSource } from '../lib/sharedForecast'
 import { useApp } from '../state/appStore'
+import { BugButton } from './BugButton'
 
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -91,7 +92,7 @@ export function CalendarScreen() {
 
   return (
     <div className="overlay">
-      <div className="overlay-head">
+      <div className="overlay-head calendar-head">
         <button className="back-btn" onClick={() => setCalendarOpen(false)} aria-label="Back">
           ‹
         </button>
@@ -103,6 +104,7 @@ export function CalendarScreen() {
           <h2>{viewMode === 'month' ? monthLabel(view.year, view.month) : view.year}</h2>
           <span>{viewMode === 'month' ? '⌄' : '⌃'}</span>
         </button>
+        <BugButton />
         <div className="row" style={{ gap: 4 }}>
           <button className="back-btn" onClick={() => shift(-1)} aria-label="Previous month">
             ‹

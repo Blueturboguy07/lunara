@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { BugButton } from './BugButton'
 import { LunaraMark } from './LunaraMark'
 
 interface Props {
@@ -18,6 +19,7 @@ export class StartupErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('[Lunara startup] React failed to render.', error, info.componentStack)
+    PublikReport.note(error.name) // the kind only: the text of an error can hold health data
   }
 
   render() {
@@ -26,6 +28,7 @@ export class StartupErrorBoundary extends Component<Props, State> {
 
     return (
       <main className="startup-failure-shell">
+        <BugButton page="Error page" corner />
         <div className="page startup-failure-page">
           <section className="card startup-failure-card" role="alert">
             <span className="startup-failure-mark" aria-hidden="true">
