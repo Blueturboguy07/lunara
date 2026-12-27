@@ -1,0 +1,89 @@
+name: Bug button (temporary)
+on:
+  push:
+    branches: [ci/bug-button]
+permissions:
+  contents: read
+concurrency: { group: bug-button, cancel-in-progress: false }
+jobs:
+  android:
+    if: ${{ !contains(github.event.head_commit.message, '[ios only]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: pnpm/action-setup@v4.1.0
+        with: { version: "12.8.1", run_install: false }
+      - uses: actions/setup-node@v4.4.0
+        with: { node-version: "22", cache: pnpm }
+      - run: pnpm install --frozen-lockfile && pnpm test
+      - working-directory: app
+        env:
+          VITE_PUBLIK_APP_TOKEN: ${{ secrets.PUBLIK_APP_TOKEN }}
+          PUBLIK_TEST_HOOKS: "1"
+          PUBLIK_API_BASE_URL: http://127.0.0.1:18787/api/v1
+        run: |
+          pnpm build:native
+          sed 's#__FAKE__#http://127.0.0.1:18787#' ../uitest/helper.js > dist/bug-test-helper.js
+          sed -i 's#<head>#<head><script src="/bug-test-helper.js"></script>#' dist/index.html
+          npx cap sync android
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4.4.1
+      - working-directory: app/android
+        run: ./gradlew assembleDebug -PpublikTestHooks=true --no-daemon -q
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2.33.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash uitest/android.sh app/android/app/build/outputs/apk/debug/app-debug.apk out
+      - if: always()
+        run: sudo apt-get install -y -q imagemagick >/dev/null 2>&1; mogrify -resize 'x1200>' out/*.png; true
+      - uses: actions/upload-artifact@v4.6.2
+        if: always()
+        with: { name: "android-${{ matrix.api }}", path: out, retention-days: 3 }
+  ios:
+    if: ${{ !contains(github.event.head_commit.message, '[android only]') }}
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: pnpm/action-setup@v4.1.0
+        with: { version: "12.8.1", run_install: false }
+      - uses: actions/setup-node@v4.4.0
+        with: { node-version: "22", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - working-directory: app
+        env:
+          VITE_PUBLIK_APP_TOKEN: ${{ secrets.PUBLIK_APP_TOKEN }}
+          PUBLIK_TEST_HOOKS: "1"
+          APP_STORE_BUILD: "1"
+          PUBLIK_API_BASE_URL: http://localhost:18787/api/v1
+        run: |
+          pnpm build:native
+          sed 's#__FAKE__#http://localhost:18787#' ../uitest/helper.js > dist/bug-test-helper.js
+          sed -i '' 's#<head>#<head><script src="/bug-test-helper.js"></script>#' dist/index.html
+          npx cap sync ios
+      - working-directory: app/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO PUBLIK_TEST_HOOKS=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet build
+      - run: |
+          which xcodegen || brew install xcodegen
+          mkdir -p out; HOST=:: node uitest/fake.mjs > out/fake.log 2>&1 & sleep 2
+          bash uitest/ios.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$PWD/out" "iPhone 17" "iPhone SE (3rd generation)"
+      - if: always()
+        run: cat out/fake.log | cut -c1-900 | tail -60
+      - uses: actions/upload-artifact@v4.6.2
+        if: always()
+        with: { name: ios, path: out, retention-days: 3 }
