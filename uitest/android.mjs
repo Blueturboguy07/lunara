@@ -60,7 +60,7 @@ sh('input keyevent BACK'); await wait(1200); sh('input swipe 540 600 540 1300 30
 const add = await tap('Add Screenshot'); await wait(3500); shot('picker'); console.log('picker:', front())
 if (add) { const all = tree().filter(a => a.package !== PKG), photo = all.find(a => /^(Photo|Media item|Image) /i.test(a['content-desc'])) ?? all.find(a => /test\.png/.test(a.name)) ?? all.find(a => a.clickable === 'true' && a.r - a.l > 200 && a.b - a.t > 200)
   if (!photo) console.log(JSON.stringify(all.map(a => [a.name, a.class, a.bounds]).slice(0, 40)))
-  else { sh(`input tap ${photo.x} ${photo.y}`); await wait(1500); shot('picker-picked'); const go = await find(/^(Add|Select|Open|Done|ADD|SELECT|OPEN).{0,6}$/, 2500); if (go) { sh(`input tap ${go.x} ${go.y}`); await wait(2000) } } }
+  else { sh(`input tap ${photo.x} ${photo.y}`); await wait(1500); shot('picker-picked'); const go = await find(/^(Add|Select|Open|Done|ADD|SELECT|OPEN).{0,6}$/, 8000); if (go) sh(`input tap ${go.x} ${go.y}`); else { console.log('picker has', JSON.stringify(tree().map(a => [a.name, a.bounds]).filter(a => a[0])).slice(0, 700)); const small = Number(sh('getprop ro.build.version.sdk')) < 37 ? 1612 : 1684; sh(`input tap 890 ${small}`) } await wait(2500); shot('picker-done') } }
 check(await find('Screenshot 1', 6000), 'the picture is on the page'); shot('with-picture')
 await set('reply=down'); await tap('Send Report'); await wait(1500); check(await find(/^The report was not sent/, 8000), 'no connection: the sentence shows'); check(await find(/^I cannot sign in on this phone/, 2000), 'no connection: the text stays'); shot('failure')
 await set('reply=limit'); await tap('Send Report'); check(await find(/^Too many reports from here/, 8000), 'the limit: the sentence of the server shows'); shot('limit')
@@ -80,6 +80,8 @@ console.log('SENT', JSON.stringify((await sent()).at(-1)))
 sh(`am force-stop ${PKG}`); await iconMenu('closed-signed-in'); if (keys()) { sh('input keyevent BACK'); await wait(800) } sh('input keyevent BACK'); await wait(800); check(await find('Open calendar', 8000), 'under it: Today')
 sh('input keyevent HOME'); await wait(1500); sh(`am kill ${PKG}`); await wait(1500); console.log('process after the end:', sh(`pidof ${PKG} || echo none`))
 sh('input keyevent APP_SWITCH'); await wait(2000); shot('recents'); sh('input tap 540 900'); await wait(7000); shot('back-from-recents'); check(front().startsWith(PKG) && !(await find('What went wrong?', 2500)), `back from Recents: the report page does not open again (${front()})`)
+// The icon menu from a closed app, five times more: the page opens and the app stays in front.
+let good = 0; for (let i = 1; i <= 5; i++) { sh(`am force-stop ${PKG}`); const before = bad; await iconMenu(`again-${i}`); await wait(4000); const still = await find('What went wrong?', 3000) && front().startsWith(PKG); if (still && bad === before) good++; else console.log('again', i, front()) } check(good === 5, `the icon menu from a closed app: ${good} of 5 more`)
 // 5. A dark system.
 sh('cmd uimode night yes'); await wait(1500); sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/.MainActivity`); await find('Open calendar', 20000); await wait(800); shot('dark-system-today'); await tap('Report a Bug'); shot('dark-system-report')
 if (/lunara/.test(crash())) { bad++; console.log('CRASH', crash()) }
