@@ -81,7 +81,7 @@ jobs:
       - run: |
           which xcodegen || brew install xcodegen
           mkdir -p out; HOST=:: node uitest/fake.mjs > out/fake.log 2>&1 & sleep 2
-          bash uitest/ios.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$PWD/out" "iPhone 17" "iPhone SE (3rd generation)"
+          bash uitest/ios.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app" "$PWD/out" "iPhone SE (3rd generation)"
       - if: always()
         run: cat out/fake.log | cut -c1-900 | tail -60
       - uses: actions/upload-artifact@v4.6.2

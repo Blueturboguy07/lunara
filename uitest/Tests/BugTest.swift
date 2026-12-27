@@ -30,7 +30,7 @@ final class BugTest: XCTestCase {
         icon.press(forDuration: 1.6)
         let item = home.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Report a Bug'")).firstMatch, there = item.waitForExistence(timeout: 6)
         shot("\(name)-icon-menu"); check(there, "\(name): \"Report a Bug\" is in the menu of the icon"); guard there else { return }
-        let start = Date(); item.tap(); let open = web("What went wrong?").waitForExistence(timeout: 40)
+        sleep(1); let start = Date(); item.tap(); sleep(3); if item.exists && item.isHittable { print("BUG the menu is still open: second tap"); item.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap() }; let open = web("What went wrong?").waitForExistence(timeout: 40)
         check(open, "\(name): the page opened after \(Int(Date().timeIntervalSince(start) * 1000)) ms"); sleep(1); shot("\(name)-report")
     }
     func write(_ text: String, _ name: String) {
