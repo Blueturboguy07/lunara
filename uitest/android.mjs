@@ -12,17 +12,22 @@ function tree() {
   return []
 }
 async function find(name, ms = 12000, o = {}) { const end = Date.now() + ms; do { const all = tree(), e = all.find(a => (name instanceof RegExp ? name.test(a.name) : a.name === name) && a.r > a.l && a.b > a.t && (!o.pkg || a.package === o.pkg) && (!o.cls || a.class.endsWith(o.cls))); if (e) return e; await wait(400) } while (Date.now() < end); return null }
-async function tap(name, o) { const e = await find(name, 12000, o); if (!e) { check(false, `not found: ${name}`); shot('not-found'); return null } sh(`input tap ${e.x} ${e.y}`); await wait(700); return e }
+const imeTop = () => Number(/touchable region=SkRegion\(\((\d+),(\d+)/.exec(sh('dumpsys window InputMethod'))?.[2] ?? 1e9)
+async function tap(name, o) { if (keys() && (await find(name, 4000, o))?.b > imeTop()) { sh('input keyevent BACK'); await wait(900) }
+  const e = await find(name, 12000, o); if (!e) { check(false, `not found: ${name}`); shot('not-found'); return null } sh(`input tap ${e.x} ${e.y}`); await wait(700); return e }
 const front = () => /ResumedActivity.*?(\S+\/\S+)/.exec(sh('dumpsys activity activities | grep -i ResumedActivity'))?.[1] ?? '', keys = () => /mInputShown=true/.test(sh('dumpsys input_method | grep mInputShown'))
 const crash = () => sh('logcat -d -b crash | tail -40')
 
 /** Long press on the icon in the list of all apps, then "Report a Bug". */
 async function iconMenu(name) {
-  sh('input keyevent HOME'); await wait(1500); sh('input swipe 540 1700 540 300 300'); await wait(1500)
-  let icon; for (let i = 0; i < 6 && !(icon = await find('Opencycle', 1500, { cls: 'TextView' })); i++) { sh('input swipe 540 1400 540 700 400'); await wait(800) }
-  if (!icon) { check(false, 'the icon is not on the home screen'); return shot('no-icon') }
-  sh(`input swipe ${icon.x} ${icon.y} ${icon.x} ${icon.y} 1300`); await wait(900)
-  const item = await find('Report a Bug', 6000); shot(`${name}-icon-menu`); check(item, `${name}: "Report a Bug" is in the menu of the icon`)
+  let item; for (let k = 0; k < 3 && !item; k++) {
+    sh('input keyevent HOME'); await wait(2000); if (k !== 1) { sh('input swipe 540 1250 540 200 250'); await wait(2000) } // 1: the icon on the first screen
+    let icon; for (let i = 0; i < 6 && !(icon = await find('Opencycle', 1500, { cls: 'TextView' })); i++) { sh('input swipe 540 1400 540 700 400'); await wait(800) }
+    if (!icon) { console.log('no icon', JSON.stringify(tree().map(a => a.name).filter(Boolean)).slice(0, 600)); shot('no-icon'); continue }
+    sh(`input swipe ${icon.x} ${icon.y} ${icon.x + 1} ${icon.y} 1500`); await wait(900); item = await find(/^Report a Bug/, 5000)
+    if (!item) { console.log('no item', JSON.stringify(tree().map(a => a.name).filter(Boolean)).slice(0, 600)); shot('no-item') }
+  }
+  shot(`${name}-icon-menu`); check(item, `${name}: "Report a Bug" is in the menu of the icon`)
   if (!item) return
   const start = Date.now(); sh(`input tap ${item.x} ${item.y}`); const page = await find('What went wrong?', 30000)
   check(page, `${name}: the page opened after ${Date.now() - start} ms (with the time of the test tool)`); await wait(800); shot(`${name}-report`)
@@ -30,7 +35,7 @@ async function iconMenu(name) {
 /** The keyboard, the text, and Send Report above the keyboard. */
 async function write(text, name) {
   const box = await find(/^/, 8000, { cls: 'EditText' }); sh(`input tap ${box.x} ${box.y}`); await wait(1800); sh(`input text '${text.replaceAll(' ', '%s')}'`); await wait(1200)
-  const up = keys(), send = await find('Send Report'), frame = /mFrame=\S+|frame=\[[^ ]+/i.exec(sh('dumpsys window InputMethod | grep -i -m3 frame'))?.[0], touch = /touchable region=SkRegion\(\((\d+),(\d+)/.exec(sh('dumpsys window InputMethod'))?.[2]
+  const up = keys(), send = await find('Send Report', 4000), frame = /mFrame=\S+|frame=\[[^ ]+/i.exec(sh('dumpsys window InputMethod | grep -i -m3 frame'))?.[0], touch = /touchable region=SkRegion\(\((\d+),(\d+)/.exec(sh('dumpsys window InputMethod'))?.[2]
   shot(`${name}-keyboard`); check(up, `${name}: the keyboard is open`); check(send && send.b - send.t > 60 && (!touch || send.b <= Number(touch)), `${name}: Send Report ends at ${send?.b}, the keyboard starts at ${touch} (${frame})`)
 }
 const also = () => tree().filter(a => /^Opencycle \d|^Pages:|^Messages:/m.test(a.name)).map(a => a.name).join(' / ')
@@ -42,7 +47,7 @@ sh('screencap -p /sdcard/Pictures/test.png'); sh('am broadcast -a android.intent
 adb('install', '-r', apk)
 
 // 1. From a closed app that never ran, before the sign-in.
-await set('claimed=0&reply=ok&seed=0'); await iconMenu('closed'); console.log('ALSO SENT:', JSON.stringify(also()))
+await set('claimed=0&reply=ok&seed=0'); await iconMenu('closed'); console.log('ALSO SENT:', JSON.stringify(also())); check(!keys(), 'the page opens with no keyboard')
 await write('I cannot sign in on this phone.', 'closed')
 sh('input keyevent BACK'); await wait(900); check(!keys() && await find('What went wrong?', 3000), 'back 1: the keyboard closes, the page stays')
 sh('input keyevent BACK'); await wait(900); check(!(await find('What went wrong?', 1500)) && front().startsWith(PKG), `back 2: the page closes, the app stays (${front()})`)
@@ -50,6 +55,7 @@ check(await find('Sign in with publik', 8000), 'the sign-in page is under it'); 
 await tap('Report a Bug'); const kept = await find(/^I cannot sign in on this phone/, 5000); check(kept, 'the text is still there'); shot('sign-in-report-kept')
 
 // 2. Pictures, a failure, the limit, and a sent report.
+{ let mail = await find(/./, 100, { cls: 'EditText' }); const all = () => tree().filter(a => a.class.endsWith('EditText')); mail = all().at(-1); sh(`input tap ${mail.x} ${mail.y}`); await wait(1800); sh("input text 'person@example.com'"); await wait(900); mail = all().at(-1); const send = await find('Send Report', 3000); shot('email-keyboard'); check(mail?.name === 'person@example.com' && mail.b <= imeTop() && send?.b <= imeTop(), `the email field ends at ${mail?.b}, Send Report at ${send?.b}, the keyboard starts at ${imeTop()}`) }
 const add = await tap('Add Screenshot'); await wait(3500); shot('picker'); console.log('picker:', front())
 if (add) { const all = tree().filter(a => a.package !== PKG), photo = all.find(a => /^(Photo|Media item|Image) /i.test(a['content-desc'])) ?? all.find(a => /test\.png/.test(a.name)) ?? all.find(a => a.clickable === 'true' && a.r - a.l > 200 && a.b - a.t > 200)
   if (!photo) console.log(JSON.stringify(all.map(a => [a.name, a.class, a.bounds]).slice(0, 40)))
@@ -65,12 +71,12 @@ sh(`am force-stop ${PKG}`); await set('claimed=1'); sh(`am start -n ${PKG}/.Main
 await set('seed=1'); await find('Open calendar', 20000)
 for (const tab of ['Today', 'Learn', 'Trends', 'Settings']) { await tap(tab, { cls: 'Button' }); await wait(900); const b = await find('Report a Bug', 4000); check(b, `${tab}: the button is at ${b?.bounds}`); shot(tab.toLowerCase()) }
 await iconMenu('open'); console.log('ALSO SENT:', JSON.stringify(also()))
-await tap('Close'); check(await find('PIN lock', 3000), 'the page Settings is still open under it: the app did not start again')
+await tap('Close'); check(await find(/^Cycle tracking/, 4000), 'the page Settings is still open under it: the app did not start again')
 await tap('Report a Bug'); await write('The second report, from Settings.', 'open'); await tap('Send Report'); check(await find('Report sent', 10000), 'the second report is sent'); await tap('Done')
 console.log('SENT', JSON.stringify((await sent()).at(-1)))
 
 // 4. The icon menu when the app is closed and the person is signed in; then Android ends the app and the person comes back from Recents.
-sh(`am force-stop ${PKG}`); await iconMenu('closed-signed-in'); sh('input keyevent BACK'); await wait(800); check(await find('Open calendar', 8000), 'under it: Today')
+sh(`am force-stop ${PKG}`); await iconMenu('closed-signed-in'); if (keys()) { sh('input keyevent BACK'); await wait(800) } sh('input keyevent BACK'); await wait(800); check(await find('Open calendar', 8000), 'under it: Today')
 sh('input keyevent HOME'); await wait(1500); sh(`am kill ${PKG}`); await wait(1500); console.log('process after the end:', sh(`pidof ${PKG} || echo none`))
 sh('input keyevent APP_SWITCH'); await wait(2000); shot('recents'); sh('input tap 540 900'); await wait(7000); shot('back-from-recents'); check(front().startsWith(PKG) && !(await find('What went wrong?', 2500)), `back from Recents: the report page does not open again (${front()})`)
 // 5. A dark system.
