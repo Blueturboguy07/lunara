@@ -24,7 +24,7 @@ describe('Report a Bug', () => {
   })
 
   it('opens from the menu of the app icon on both systems', () => {
-    const address = "'lunara://report-a-bug'"
+    const address = "'publik-report://open'"
     expect(read('../native/runtime.ts')).toContain(address)
     expect(read('../../ios/App/App/AppDelegate.swift')).toContain(address.replaceAll("'", '"'))
     expect(read('../../ios/App/App/Info.plist')).toMatch(/<key>UIApplicationShortcutItemTitle<\/key>\s*<string>Report a Bug<\/string>/)
