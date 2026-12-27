@@ -56,6 +56,7 @@ await tap('Report a Bug'); const kept = await find(/^I cannot sign in on this ph
 
 // 2. Pictures, a failure, the limit, and a sent report.
 { let mail = await find(/./, 100, { cls: 'EditText' }); const all = () => tree().filter(a => a.class.endsWith('EditText')); mail = all().at(-1); sh(`input tap ${mail.x} ${mail.y}`); await wait(1800); sh("input text 'person@example.com'"); await wait(900); mail = all().at(-1); const send = await find('Send Report', 3000); shot('email-keyboard'); check(mail?.name === 'person@example.com' && mail.b <= imeTop() && send?.b <= imeTop(), `the email field ends at ${mail?.b}, Send Report at ${send?.b}, the keyboard starts at ${imeTop()}`) }
+sh('input keyevent BACK'); await wait(1200); sh('input swipe 540 600 540 1300 300'); await wait(1200)
 const add = await tap('Add Screenshot'); await wait(3500); shot('picker'); console.log('picker:', front())
 if (add) { const all = tree().filter(a => a.package !== PKG), photo = all.find(a => /^(Photo|Media item|Image) /i.test(a['content-desc'])) ?? all.find(a => /test\.png/.test(a.name)) ?? all.find(a => a.clickable === 'true' && a.r - a.l > 200 && a.b - a.t > 200)
   if (!photo) console.log(JSON.stringify(all.map(a => [a.name, a.class, a.bounds]).slice(0, 40)))
