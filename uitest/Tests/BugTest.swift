@@ -49,6 +49,8 @@ final class BugTest: XCTestCase {
         tap("Close"); check(web("Sign in with publik").waitForExistence(timeout: 8), "Close: the sign-in page is under it"); shot("sign-in")
         tap("Report a Bug"); check(web("I cannot sign in on this phone", begins: true).waitForExistence(timeout: 5), "the text is still there")
 
+        let mail = app.webViews.textFields.firstMatch; mail.tap(); sleep(2); app.typeText("person@example.com"); sleep(1); shot("email-keyboard")
+        check(app.keyboards.firstMatch.exists && mail.frame.maxY <= web("Send Report").frame.minY && mail.frame.minY > 0, "the email field is at \(mail.frame), Send Report at \(web("Send Report").frame), the keyboard starts at \(Int(app.keyboards.firstMatch.frame.minY))")
         // 2. Pictures, a failure, the limit, and a sent report.
         tap("Add Screenshot"); sleep(1); shot("picker-menu")
         let library = app.buttons["Photo Library"].firstMatch; if library.waitForExistence(timeout: 5) { library.tap() }; sleep(4)
@@ -68,7 +70,7 @@ final class BugTest: XCTestCase {
         ask("/test/set?seed=1"); check(web("Open calendar").waitForExistence(timeout: 30), "Today is open")
         for tab in ["Today", "Learn", "Trends", "Settings"] { tap(tab); sleep(1); let b = web("Report a Bug"); check(b.exists && b.isHittable, "\(tab): the button is at \(b.frame)"); shot(tab.lowercased()) }
         iconMenu("open"); also()
-        tap("Close"); check(web("PIN lock").waitForExistence(timeout: 5), "the page Settings is still open under it: the app did not start again")
+        tap("Close"); check(web("Cycle tracking", begins: true).waitForExistence(timeout: 5), "the page Settings is still open under it: the app did not start again")
         tap("Report a Bug"); write("The second report, from Settings.", "open"); tap("Send Report"); check(web("Report sent").waitForExistence(timeout: 12), "the second report is sent"); tap("Done")
         print("BUG SENT \(ask("/test/reports"))")
 

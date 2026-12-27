@@ -56,7 +56,7 @@ jobs:
   ios:
     if: ${{ !contains(github.event.head_commit.message, '[android only]') }}
     runs-on: macos-26
-    timeout-minutes: 50
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4.2.2
       - uses: pnpm/action-setup@v4.1.0

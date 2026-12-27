@@ -8,11 +8,11 @@ runtime="$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print([r
 xcrun simctl list runtimes | grep iOS
 for type in "$@"; do
   name="$(echo "$type" | tr -dc 'A-Za-z0-9')"; id="$(xcrun simctl create "bug $name" "$type" "$runtime")" || { bad=1; continue; }
-  xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
+  date +%T; xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
   if [ ! -d "$root/dd" ]; then xcodebuild build-for-testing -project "$root/Bug.xcodeproj" -scheme BugTests -destination "id=$id" -derivedDataPath "$root/dd" >"$out/build-test.log" 2>&1 || { grep error: "$out/build-test.log"; exit 1; }; fi
   xcrun simctl io "$id" screenshot "$out/media.png" >/dev/null 2>&1; xcrun simctl addmedia "$id" "$out/media.png"; xcrun simctl install "$id" "$app"
   xcodebuild test-without-building -project "$root/Bug.xcodeproj" -scheme BugTests -destination "id=$id" -derivedDataPath "$root/dd" -resultBundlePath "$root/$name.xcresult" >"$out/$name.log" 2>&1 || bad=1
-  echo "== $type"; grep -hE "^BUG|error: -\[" "$out/$name.log" | cut -c1-3000
+  date +%T; echo "== $type"; grep -hE "^BUG|error: -\[" "$out/$name.log" | cut -c1-3000
   mkdir -p "$out/$name"; xcrun xcresulttool export attachments --path "$root/$name.xcresult" --output-path "$out/$name" >/dev/null
   python3 - "$out/$name" <<'P'
 import json,os,sys
