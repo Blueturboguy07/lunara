@@ -672,6 +672,32 @@ button.card:active {
   white-space: nowrap;
 }
 
+/* An iPhone SE with Display Zoom. */
+@media (max-width: 340px) {
+  .calendar-head {
+    padding-right: 6px;
+    padding-left: 6px;
+    gap: 2px;
+  }
+
+  .calendar-head .calendar-title-button {
+    gap: 3px;
+  }
+
+  .calendar-head .calendar-title-button h2 {
+    font-size: 14px;
+  }
+
+  .calendar-head .calendar-title-button > span {
+    display: none;
+  }
+
+  /* The title of Learn reaches under the button. */
+  .page-title-block .bug-button {
+    top: -4px;
+  }
+}
+
 .calendar-title-button > span {
   margin-top: 2px;
   color: var(--rose-600);
