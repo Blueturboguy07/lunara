@@ -35,7 +35,7 @@ dialog[open] { display: flex; }
 dialog::backdrop { background: rgba(0, 0, 0, .5); -webkit-app-region: no-drag; }
 header { flex: none; display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; height: 56px; text-align: center; }
 header button { width: 44px; height: 44px; margin: 6px; border-radius: 12px; }
-h1, h2, p { margin: 0; } h1 { font-size: 16px; line-height: 20px; font-weight: 620; }
+h1, h2, p { margin: 0; } h1 { font-size: 16px; line-height: 20px; font-weight: 620; outline: 0; }
 main { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 4px 16px 24px; }
 label, .label { display: block; margin: 20px 0 8px; font-weight: 620; } label:first-child { margin-top: 0; }
 textarea, input { display: block; width: 100%; height: 48px; margin: 0; padding: 0 14px; border: 1px solid var(--pr-line); border-radius: 12px; outline: 0; appearance: none; background: var(--pr-surface); color: var(--pr-text); font: inherit; font-size: 16px; line-height: 23px; user-select: text; -webkit-user-select: text; }
@@ -197,7 +197,7 @@ footer button:disabled, footer button[aria-disabled=true] { opacity: .45; cursor
     const fields = el('div', null, whatLabel, what, el('div', { className: 'label', textContent: w.pictures }), pics, file, mailLabel, mail, el('small', { textContent: w.also }), also, el('small', { textContent: w.key, hidden: !(options.key || options.signedIn) }))
     const sent = el('div', { className: 'sent', aria: { role: 'status' } }), alert = el('p', { aria: { role: 'alert' } }), go = el('button', { type: 'button', onclick: submit })
     const dialog = el('dialog', { aria: { label: w.title } },
-      el('header', null, el('button', { type: 'button', onclick: closeReport, aria: { label: w.close } }, icon(CROSS)), el('h1', { textContent: w.title })), el('main', null, fields, sent), el('footer', null, alert, go))
+      el('header', null, el('button', { type: 'button', onclick: closeReport, aria: { label: w.close } }, icon(CROSS)), el('h1', { textContent: w.title, tabIndex: -1, autofocus: true })), el('main', null, fields, sent), el('footer', null, alert, go))
     const host = makeHost(dialog), view = globalThis.visualViewport
 
     function show() {
