@@ -17,7 +17,7 @@
 - Chats are not saved: say so (`CHAT_NOT_SAVED` under the message box). If you add saved chats, encrypt them on the phone and add "Clear chat".
 - The store build has no local-network permission (no NSLocalNetworkUsageDescription): no screen lets a person enter a local AI address.
 - Never print or log a key
-- Report a Bug: `components/BugButton.tsx` is on every page (also the sign-in gate, the PIN lock and the error page), and the menu of the app's icon opens the same page (`publik-report://open`, `native/runtime.ts`). The page is publik's module `lib/publik-report.js`; the settings are in `lib/bugReport.ts`. A report goes to publikhq.com/api/report and never holds health data: no date, log, note, setting or error text, and no name of a page that not every person has. `lib/bugReport.test.ts` checks the page names.
+- Report a Bug: `components/BugButton.tsx` is on every page (also the sign-in gate, the PIN lock and the error page), and the menu of the app's icon opens the same page (`publik-report://open`, `native/runtime.ts`). The page is publik's module `lib/publik-report.js`; the settings are in `lib/bugReport.ts`. The step "Found a bug? Have an idea?" is the last page of the setup (`screens/Onboarding.tsx`); people who had the app before see it once (`App.tsx`). A report goes to publikhq.com/api/report and never holds health data: no date, log, note, setting or error text, and no name of a page that not every person has. `lib/bugReport.test.ts` checks the page names.
 - Docs: https://publikhq.com/llms.txt, https://publikhq.com/developers, https://publikhq.com/skills/api.md
 
 ## Sign in with publik

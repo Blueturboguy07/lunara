@@ -69,7 +69,7 @@ vi.mock('../db/schema', () => {
 vi.mock('./publikBuild', () => ({
   PUBLIK_BUILD: {
     appSlug: 'lunara',
-    appVersion: '0.2.10',
+    appVersion: '0.2.11',
     appToken: 'pat_lunara_' + 'g'.repeat(32),
     baseUrl: 'https://publikhq.com/api/v1',
     disclosureVersion: 3,
@@ -630,7 +630,7 @@ describe('the self-test and the test hook', () => {
     const { ui, screens } = scriptedUI()
     void ensureSignedIn(ui)
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.10'])
+    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.11'])
     expect(net.calls.map((c) => c.url)).toEqual(['https://publikhq.com/api/v1/installs', 'https://publikhq.com/api/v1/wallet'])
     expect(JSON.parse(net.calls[0]!.body!)).toMatchObject({ app_slug: 'lunara', os: 'ios' })
     expect(screens).toEqual([])
@@ -686,7 +686,7 @@ describe('the self-test and the test hook', () => {
     await run
     expect(signIns).toEqual([EMBED])
     expect(screens).toEqual([])
-    expect(native.testLines).toEqual(['publik sign-in test: passed lunara 0.2.10'])
+    expect(native.testLines).toEqual(['publik sign-in test: passed lunara 0.2.11'])
     log.mockRestore()
   })
 
@@ -817,7 +817,7 @@ describe('optional mode: no wall, sign-in on demand', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     void openWithoutWall()
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.10'])
+    expect(native.selfTestLines).toEqual(['publik self-test: ok lunara 0.2.11'])
     log.mockRestore()
   })
 })

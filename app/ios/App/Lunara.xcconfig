@@ -7,8 +7,8 @@
 // and src/lib/nativeVersion.test.ts fails when they differ.
 // An upload to App Store Connect needs a higher build number each time:
 // raise "buildNumber" in package.json and CURRENT_PROJECT_VERSION here.
-MARKETING_VERSION = 0.2.10
-CURRENT_PROJECT_VERSION = 10
+MARKETING_VERSION = 0.2.11
+CURRENT_PROJECT_VERSION = 11
 
 // The name under the icon (src/lib/appName.ts HOME_SCREEN_NAME). Info.plist reads it as
 // $(APP_DISPLAY_NAME); the widget extension is "$(APP_DISPLAY_NAME) Widget".
