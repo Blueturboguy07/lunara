@@ -8952,3 +8952,42 @@ button.card:active {
 .today-quick-actions {
   scroll-margin-bottom: 24px;
 }
+
+/* The last page of the setup: where to report a bug or an idea (screens/Onboarding.tsx). */
+.ob-feedback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 2px;
+  text-align: center;
+}
+
+.ob-feedback-bug {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-950);
+  background: var(--paper-200);
+  border-radius: 50%;
+}
+
+.ob-feedback h1,
+.ob-feedback p {
+  margin: 0;
+}
+
+.ob-feedback-reply {
+  color: var(--ink-950);
+  font-weight: 700;
+}
+
+/* "Send Feedback" is the second button: the setup styles would fill it like the main one. */
+.page.onboarding.onboarding-feedback .cta.secondary {
+  flex: 0 0 auto;
+  color: var(--rose-700);
+  background: var(--rose-100);
+  border-color: var(--rose-200);
+  box-shadow: none;
+}

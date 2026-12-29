@@ -1,7 +1,7 @@
 import { App as NativeApp } from '@capacitor/app'
 import type { PluginListenerHandle } from '@capacitor/core'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AssistantScreen } from './components/AssistantScreen'
 import { CalendarScreen } from './components/CalendarScreen'
 import { DoctorReport } from './components/DoctorReport'
@@ -111,6 +111,14 @@ export default function App() {
     }
   }, [setLocked])
 
+  // The step "Found a bug? Have an idea?" for people who had the app before it: once, on a quiet main
+  // page. A new setup ends with it (screens/Onboarding.tsx).
+  const quiet = useRef(false)
+  quiet.current =
+    ready && onboarded && !locked && !sheetDate && !calendarOpen && !assistantOpen && !reportOpen &&
+    !cycleReportOpen && !pregnancyDetailOpen && !perimenopauseOpen && !ttcDetailOpen &&
+    !trackerCustomizeOpen && !articleSlug
+  useEffect(() => PublikReport.step({ ready: () => quiet.current }), [])
 
   if (!ready) return <div className="page page-loading" role="status" aria-label="Loading Opencycle" />
   if (!onboarded)

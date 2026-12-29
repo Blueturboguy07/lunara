@@ -81,6 +81,7 @@ type StepId =
   | 'summary'
   | 'ai'
   | 'finish'
+  | 'feedback'
 
 type Option = {
   id: string
@@ -275,7 +276,7 @@ function Frame({
   onBack?: () => void
   onSkip?: () => void
 }) {
-  const showProgress = step !== 'welcome' && step !== 'finish'
+  const showProgress = step !== 'welcome' && step !== 'finish' && step !== 'feedback'
   const childList = Children.toArray(children)
   const actionIndex = childList.findIndex(
     (child) =>
@@ -538,11 +539,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     next.push('movement', 'summary')
     // On a phone the AI setup is in Lunara AI (lib/publik.ts onboardingSkipsAiStep), so this step is for browser builds.
     if (adult && !onboardingSkipsAiStep()) next.push('ai')
-    next.push('finish')
+    next.push('finish', 'feedback')
     return next
   }, [adult, draft.goal, draft.sleepImpact, draft.trackingAreas, hormonalMethod])
 
-  const progressSteps: StepId[] = steps.filter((step) => step !== 'welcome' && step !== 'finish')
+  const progressSteps: StepId[] = steps.filter((step) => step !== 'welcome' && step !== 'finish' && step !== 'feedback')
   const progressIndex = Math.max(1, progressSteps.indexOf(current) + 1)
   function patch(next: Partial<Draft>) {
     setDraft((previous) => ({ ...previous, ...next }))
@@ -1720,6 +1721,33 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     )
   }
 
+  // The last page: where to report a bug or an idea. Its button finishes the setup.
+  if (current === 'feedback') {
+    const words = PublikReport.stepWords()
+    const end = async (report: boolean) => {
+      void PublikReport.stepSeen()
+      await finish()
+      if (report) PublikReport.openReport()
+    }
+    return (
+      <Frame step={current} stepNumber={progressSteps.length} totalSteps={progressSteps.length}>
+        <div className="ob-feedback">
+          <span className="ob-feedback-bug" aria-hidden="true" ref={(spot) => spot?.replaceChildren(PublikReport.icon(32))} />
+          <h1>{words.title}</h1>
+          <p className="lead">{words.text}</p>
+          <p className="ob-feedback-reply">{words.reply}</p>
+          {saveError && <p className="error-text">{saveError}</p>}
+        </div>
+        <button className="cta" disabled={saving} onClick={() => void end(false)}>
+          {saving ? 'Securing your baseline…' : 'Continue'}
+        </button>
+        <button type="button" className="cta secondary" disabled={saving} onClick={() => void end(true)}>
+          {words.send}
+        </button>
+      </Frame>
+    )
+  }
+
   return (
     <Frame step={current} stepNumber={progressSteps.length} totalSteps={progressSteps.length}>
       <div className="onboarding-finish">
@@ -1733,11 +1761,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <strong>Estimates can be wrong.</strong>
           <span>This is more likely with irregular cycles, hormonal contraception, a recent birth, or little data. Opencycle is not birth control and does not diagnose.</span>
         </div>
-        {saveError && <p className="error-text">{saveError}</p>}
       </div>
-      <button className="cta" disabled={saving} onClick={finish}>
-        {saving ? 'Securing your baseline…' : 'Enter Opencycle'}
-      </button>
+      <button className="cta" onClick={next}>Continue</button>
     </Frame>
   )
 }

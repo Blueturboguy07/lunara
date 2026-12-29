@@ -42,7 +42,7 @@ name: Opencycle store screenshots
 # The other questions are optional: Skip where the step has it, else its main button.
 - repeat:
     while:
-      notVisible: "Enter Opencycle"
+      notVisible: "Send Feedback"
     times: 30
     commands:
       - runFlow:
@@ -64,7 +64,7 @@ name: Opencycle store screenshots
           commands:
             - tapOn: "Continue"
             - waitForAnimationToEnd
-- tapOn: "Enter Opencycle"
+- tapOn: "Continue"
 - tapOn:
     text: "Don’t Allow"
     optional: true
