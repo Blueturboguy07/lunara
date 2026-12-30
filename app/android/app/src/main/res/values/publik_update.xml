@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All the words of PublikUpdate.java. To translate them, copy this file to res/values-<language>/. -->
+<resources>
+    <string name="publik_update_ready">Version %1$s is ready</string>
+    <string name="publik_update_now">Update</string>
+    <string name="publik_update_later">Later</string>
+    <string name="publik_update_allow">To update, Android must allow %1$s to install apps. Turn it on, then come back.</string>
+    <string name="publik_update_open_settings">Open settings</string>
+    <string name="publik_update_loading">Downloading version %1$s</string>
+    <string name="publik_update_installing">Installing version %1$s</string>
+    <string name="publik_update_closes">%1$s closes for the update. Open it again after a few seconds.</string>
+    <string name="publik_update_done">Updated to %1$s</string>
+    <string name="publik_update_ok">OK</string>
+    <string name="publik_update_stopped">The download did not work. Check your connection, then try again.</string>
+    <string name="publik_update_failed">The update did not work. Nothing changed.</string>
+    <string name="publik_update_mobile_data">The download uses %1$s of mobile data.</string>
+    <string name="publik_update_busy">Something in %1$s is not finished, for example a recording, a call or a report. Finish it first. Then press Update.</string>
+    <string name="publik_update_sound">Sound plays, or the microphone is in use. Stop it first. Then press Update.</string>
+    <string name="publik_update_full">This phone does not have enough free storage. Make space, then press Update.</string>
+    <!-- For the settings page of the app. -->
+    <string name="publik_update_title">Updates</string>
+    <string name="publik_update_check">Check for updates</string>
+    <string name="publik_update_checking">Checking for updates…</string>
+    <string name="publik_update_current">You have version %1$s.</string>
+    <string name="publik_update_newest">Version %1$s is the newest version.</string>
+    <string name="publik_update_none">No update found. You have version %1$s.</string>
+    <string name="publik_update_unreachable">publik is not reachable. Check your connection.</string>
+    <string name="publik_update_automatic">Update automatically</string>
+    <string name="publik_update_automatic_quiet">On Wi-Fi, %1$s downloads a new version. It installs the version when you leave the app.</string>
+    <string name="publik_update_automatic_asks">On Wi-Fi, %1$s downloads a new version. Then it asks you before it installs the version.</string>
+</resources>

@@ -376,6 +376,9 @@ dialog.step { overflow-y: auto; text-align: center; text-wrap: balance; font-siz
     return () => { removeEventListener('DOMContentLoaded', put); scheme.removeEventListener('change', later); look.disconnect(); clearTimeout(timer); host.remove() }
   }
 
-  globalThis.PublikReport = { mount, openReport, closeReport, step, stepSeen, stepWords, icon: size => icon(BUG, size), note, clean, form, post }
+  /** The page is open, or it holds a report that is not sent. */
+  const busy = () => isOpen() || state === 'sending' || Boolean(draft.text.trim()) || draft.pictures.length > 0
+
+  globalThis.PublikReport = { mount, openReport, closeReport, busy, step, stepSeen, stepWords, icon: size => icon(BUG, size), note, clean, form, post }
   if (typeof module === 'object' && module.exports) module.exports = globalThis.PublikReport
 })()

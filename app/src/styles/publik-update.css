@@ -1,0 +1,10 @@
+/* The card of a new version (update.tsx). Each app gives its own five colors. */
+.publik-update { margin: 12px 0; padding: 16px; border-radius: 16px; background: var(--pu-surface); color: var(--pu-text); font-size: 15px; line-height: 1.4; text-align: left; }
+.publik-update p { margin: 4px 0 0; color: var(--pu-muted); white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.publik-update div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.publik-update button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: none; color: var(--pu-text); font: inherit; font-weight: 600; }
+.publik-update button.yes { background: var(--pu-accent); color: var(--pu-on-accent); }
+.publik-update-bar { display: block; height: 6px; margin-top: 14px; border-radius: 3px; background: color-mix(in srgb, var(--pu-text) 15%, transparent); overflow: hidden; }
+.publik-update-bar i { display: block; height: 100%; background: var(--pu-accent); }
+
+:root { --pu-surface: var(--paper-200); --pu-text: var(--ink-950); --pu-muted: var(--ink-500); --pu-accent: var(--rose-700); --pu-on-accent: #fffaf7; }

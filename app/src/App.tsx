@@ -26,6 +26,7 @@ import {
   TtcDetailScreen,
 } from './screens/healthFeatures'
 import { useApp } from './state/appStore'
+import { useUpdateFree } from './lib/update'
 
 export default function App() {
   const {
@@ -119,6 +120,8 @@ export default function App() {
     !cycleReportOpen && !pregnancyDetailOpen && !perimenopauseOpen && !ttcDetailOpen &&
     !trackerCustomizeOpen && !articleSlug
   useEffect(() => PublikReport.step({ ready: () => quiet.current }), [])
+  // Android: an update may close the app on these pages, and while the PIN lock shows. Settings can run a backup or an import.
+  useUpdateFree(ready && onboarded && (locked || (quiet.current && tab !== 'settings')))
 
   if (!ready) return <div className="page page-loading" role="status" aria-label="Loading Opencycle" />
   if (!onboarded)

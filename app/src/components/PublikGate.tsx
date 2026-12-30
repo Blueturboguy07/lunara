@@ -15,6 +15,7 @@ import {
   type GateUI,
 } from '../lib/publik'
 import { BugButton } from './BugButton'
+import { sayFree, UpdateCard } from '../lib/update'
 import { LunaraMark } from './LunaraMark'
 import { PublikSignInFrame } from './PublikSignInFrame'
 
@@ -176,10 +177,17 @@ function SignInFrameHost() {
 }
 
 function GateCard({ screen, busy, press, overlay }: { screen: GateScreen; busy: boolean; press: (action: GateAction) => void; overlay?: boolean }) {
+  // A sign-in that does not work can need the update. The wall says when no sign-in runs. Over the app, the app says it.
+  useEffect(() => {
+    if (overlay) return
+    sayFree(!busy)
+    return () => sayFree(false)
+  }, [overlay, busy])
   return (
     <main className={`startup-failure-shell publik-gate${overlay ? ' publik-gate-overlay' : ''}`} role={overlay ? 'dialog' : undefined} aria-modal={overlay ? true : undefined}>
       <BugButton page="Sign in" corner />
       <div className="page startup-failure-page">
+        {!overlay && <UpdateCard />}
         <section className="card startup-failure-card publik-gate-card" aria-live="polite">
           <span className="startup-failure-mark" aria-hidden="true">
             <LunaraMark decorative size={34} />

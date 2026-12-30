@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BugButton } from '../components/BugButton'
+import { useUpdateSettings } from '../lib/update'
 import {
   generateRecoveryCode,
   hashPin,
@@ -159,6 +160,7 @@ function pregnancyDateBounds(method: PregnancyDatingMethod) {
 }
 
 export function Settings() {
+  const updates = useUpdateSettings('the Today page')
   const {
     setAssistantOpen,
     setCycleReportOpen,
@@ -1311,6 +1313,30 @@ export function Settings() {
           Usage counting never sends your logs, cycle dates or any other health data.
         </p>
       </Section>
+
+      {updates.offered && (
+        <Section title="Updates">
+          <button className="setting-row" onClick={updates.check}>
+            <span>Check for updates</span>
+            <span className="muted">›</span>
+          </button>
+          <p className="microcopy" role="status">
+            {updates.line}
+          </p>
+          <button
+            className="setting-row"
+            role="switch"
+            aria-checked={updates.automatic}
+            onClick={() => updates.setAutomatic(!updates.automatic)}
+          >
+            <span>Update automatically</span>
+            <span className="muted">{updates.automatic ? 'On' : 'Off'}</span>
+          </button>
+          <p className="microcopy" style={{ padding: '4px 0 12px' }}>
+            {updates.automaticDetail} Opencycle asks publikhq.com for the newest version. It sends nothing about you.
+          </p>
+        </Section>
+      )}
 
       <Section title="Danger zone">
         <button className="setting-row" onClick={wipe} disabled={publikBusy} style={{ color: 'var(--red-500)' }}>
