@@ -59,6 +59,8 @@ declare global {
     openReport(): void
     /** Returns true when the page or the onboarding step was open. */
     closeReport(): boolean
+    /** The page is open, or it holds a report that is not sent. */
+    busy(): boolean
     /** Shows the onboarding step one time for each install, when the main page is quiet. Returns a function that stops it. */
     step(options?: PublikReportStep): () => void
     /** An app that draws the step in its own first pages calls this when the person goes on. */

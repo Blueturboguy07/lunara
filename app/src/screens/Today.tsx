@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { BugButton } from '../components/BugButton'
+import { UpdateCard } from '../lib/update'
 import { DateStrip } from '../components/DateStrip'
 import { LunaraMark } from '../components/LunaraMark'
 import { PREGNANCY_WEEKS } from '../content/pregnancyWeeks'
@@ -371,6 +372,7 @@ export function Today() {
     return (
       <div className="page today-page pregnancy-page">
         <Header date={selectedDate} today={today} onCalendar={() => setCalendarOpen(true)} />
+        <UpdateCard />
         <section className="date-panel" aria-label="Choose a day to review">
           <DateStrip
             selectedDate={selectedDate}
@@ -670,6 +672,7 @@ export function Today() {
   return (
     <div className={`page today-page goal-${data.goal}`}>
       <Header date={selectedDate} today={today} onCalendar={() => setCalendarOpen(true)} />
+      <UpdateCard />
 
       <section className="date-panel" aria-label="Choose a day to review">
         <DateStrip
